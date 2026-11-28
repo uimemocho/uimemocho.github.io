@@ -3,7 +3,7 @@ const I18N = {
   ja: {
     name: ['超', '居合', '斬り'], sub: 'C H O - I A I - G I R I',
     start: 'はじめる', howto: '遊び方', settings: '設定', best: '自己ベスト',
-    ready: '構える', hold: 'スマホを刀のように構えて静止', hold2: 'そのまま静止すると、気はさらに溜まる', qi: '気', qi2: '超気', draw: '振り抜け', draw2: '超・振り抜け',
+    ready: '構える', flatHint: "スマホを立てて、刀のように手に持って構える", flatSwing: "床に置いたままでは斬れない。手に持って振り抜け", weakSwing: "手首だけでは斬れない。腕ごと大きく振り抜け", hold: 'スマホを刀のように構えて静止', hold2: 'そのまま静止すると、気はさらに溜まる', qi: '気', qi2: '超気', draw: '振り抜け', draw2: '超・振り抜け',
     swipeHold: '画面を長押しして気を溜め、素早くスワイプで斬る', swipeHold2: '長押しを続けると、気はさらに溜まる',
     warn: '周囲に人や物がないことを確認し、スマホをしっかり握って振ってください。',
     ok: 'わかった', retry: 'もう一度', share: 'Xに投稿', save: '画像を保存', newBest: '自己ベスト更新', rank: 'ランク',
@@ -20,7 +20,7 @@ const I18N = {
   en: {
     name: ['ULTRA ', 'IAI', 'GIRI'], sub: 'F R O M   S T R A W   T O   G A L A X Y',
     start: 'START', howto: 'HOW TO PLAY', settings: 'SETTINGS', best: 'BEST',
-    ready: 'READY', hold: 'Hold your phone like a sword and stay still', hold2: 'Stay still and your focus keeps rising', qi: 'FOCUS', qi2: 'ULTRA FOCUS', draw: 'SWING', draw2: 'ULTRA SWING',
+    ready: 'READY', flatHint: "Stand your phone up and hold it in your hand like a sword", flatSwing: "It won't cut on the floor. Hold it and swing", weakSwing: "A flick of the wrist won't cut. Swing with your whole arm", hold: 'Hold your phone like a sword and stay still', hold2: 'Stay still and your focus keeps rising', qi: 'FOCUS', qi2: 'ULTRA FOCUS', draw: 'SWING', draw2: 'ULTRA SWING',
     swipeHold: 'Press and hold to focus, then swipe fast to slash', swipeHold2: 'Keep holding and your focus keeps rising',
     warn: 'Make sure the area around you is clear, and grip your phone firmly before swinging.',
     ok: 'GOT IT', retry: 'RETRY', share: 'POST TO X', save: 'SAVE IMAGE', newBest: 'NEW BEST', rank: 'RANK',
@@ -37,7 +37,7 @@ const I18N = {
   'zh-Hans': {
     name: ['超', '居合', '斩'], sub: 'C H O - I A I - G I R I',
     start: '开始', howto: '玩法', settings: '设置', best: '最佳纪录',
-    ready: '架势', hold: '像握刀一样握住手机并保持静止', hold2: '继续保持静止，气会继续积蓄', qi: '气', qi2: '超气', draw: '挥刀', draw2: '超·挥刀',
+    ready: '架势', flatHint: "把手机竖起来，像握刀一样拿在手上", flatSwing: "放在地上是斩不了的。请拿在手上挥动", weakSwing: "只动手腕斩不了。请整个手臂用力挥出", hold: '像握刀一样握住手机并保持静止', hold2: '继续保持静止，气会继续积蓄', qi: '气', qi2: '超气', draw: '挥刀', draw2: '超·挥刀',
     swipeHold: '长按屏幕蓄气，然后快速滑动斩击', swipeHold2: '继续长按，气会继续积蓄',
     warn: '请确认周围没有人或物品，并紧握手机后再挥动。',
     ok: '知道了', retry: '再来一次', share: '发布到X', save: '保存图片', newBest: '刷新纪录', rank: '等级',
@@ -54,7 +54,7 @@ const I18N = {
   'zh-Hant': {
     name: ['超', '居合', '斬'], sub: 'C H O - I A I - G I R I',
     start: '開始', howto: '玩法', settings: '設定', best: '最佳紀錄',
-    ready: '架勢', hold: '像握刀一樣握住手機並保持靜止', hold2: '繼續保持靜止，氣會繼續積蓄', qi: '氣', qi2: '超氣', draw: '揮刀', draw2: '超・揮刀',
+    ready: '架勢', flatHint: "把手機豎起來，像握刀一樣拿在手上", flatSwing: "放在地上是斬不了的。請拿在手上揮動", weakSwing: "只動手腕斬不了。請整個手臂用力揮出", hold: '像握刀一樣握住手機並保持靜止', hold2: '繼續保持靜止，氣會繼續積蓄', qi: '氣', qi2: '超氣', draw: '揮刀', draw2: '超・揮刀',
     swipeHold: '長按畫面蓄氣，然後快速滑動斬擊', swipeHold2: '繼續長按，氣會繼續積蓄',
     warn: '請確認周圍沒有人或物品，並緊握手機後再揮動。',
     ok: '知道了', retry: '再來一次', share: '發佈到X', save: '儲存圖片', newBest: '刷新紀錄', rank: '等級',
@@ -71,7 +71,7 @@ const I18N = {
   ko: {
     name: ['초', '이아이', '기리'], sub: 'C H O - I A I - G I R I',
     start: '시작', howto: '게임 방법', settings: '설정', best: '최고 기록',
-    ready: '자세', hold: '휴대폰을 칼처럼 잡고 가만히 있으세요', hold2: '계속 가만히 있으면 기가 더 모입니다', qi: '기', qi2: '초월의 기', draw: '휘둘러라', draw2: '초월 베기',
+    ready: '자세', flatHint: "휴대폰을 세워 칼처럼 손에 쥐세요", flatSwing: "바닥에 둔 채로는 벨 수 없어요. 손에 쥐고 휘두르세요", weakSwing: "손목만으로는 벨 수 없어요. 팔 전체로 크게 휘두르세요", hold: '휴대폰을 칼처럼 잡고 가만히 있으세요', hold2: '계속 가만히 있으면 기가 더 모입니다', qi: '기', qi2: '초월의 기', draw: '휘둘러라', draw2: '초월 베기',
     swipeHold: '화면을 길게 눌러 기를 모으고, 빠르게 밀어서 베세요', swipeHold2: '계속 누르고 있으면 기가 더 모입니다',
     warn: '주변에 사람이나 물건이 없는지 확인하고, 휴대폰을 단단히 쥔 채 휘두르세요.',
     ok: '알겠어', retry: '다시 하기', share: 'X에 게시', save: '이미지 저장', newBest: '최고 기록 경신', rank: '랭크',
@@ -88,7 +88,7 @@ const I18N = {
   fr: {
     name: ['ULTRA ', 'IAI', 'GIRI'], sub: 'D E   L A   P A I L L E   À   L A   G A L A X I E',
     start: 'JOUER', howto: 'COMMENT JOUER', settings: 'RÉGLAGES', best: 'RECORD',
-    ready: 'EN GARDE', hold: 'Tiens ton téléphone comme un sabre et reste immobile', hold2: 'Reste immobile : ta concentration monte encore', qi: 'CONCENTRATION', qi2: 'ULTRA CONCENTRATION', draw: 'TRANCHE', draw2: 'ULTRA TRANCHE',
+    ready: 'EN GARDE', flatHint: "Redressez le téléphone et tenez-le en main comme un sabre", flatSwing: "Posé au sol, il ne tranche pas. Prenez-le en main", weakSwing: "Un coup de poignet ne suffit pas. Frappez avec tout le bras", hold: 'Tiens ton téléphone comme un sabre et reste immobile', hold2: 'Reste immobile : ta concentration monte encore', qi: 'CONCENTRATION', qi2: 'ULTRA CONCENTRATION', draw: 'TRANCHE', draw2: 'ULTRA TRANCHE',
     swipeHold: 'Maintiens le doigt pour te concentrer, puis glisse vite pour trancher', swipeHold2: 'Continue d’appuyer : ta concentration monte encore',
     warn: 'Vérifie qu’il n’y a personne ni rien autour de toi et tiens fermement ton téléphone.',
     ok: 'COMPRIS', retry: 'REJOUER', share: 'PUBLIER SUR X', save: 'ENREGISTRER', newBest: 'NOUVEAU RECORD', rank: 'RANG',
@@ -105,7 +105,7 @@ const I18N = {
   de: {
     name: ['ULTRA ', 'IAI', 'GIRI'], sub: 'V O M   S T R O H   Z U R   G A L A X I S',
     start: 'START', howto: 'ANLEITUNG', settings: 'EINSTELLUNGEN', best: 'BESTWERT',
-    ready: 'BEREIT', hold: 'Halte dein Handy wie ein Schwert und bleib ruhig', hold2: 'Bleib ruhig – die Konzentration steigt weiter', qi: 'KONZENTRATION', qi2: 'ULTRA-KONZENTRATION', draw: 'SCHWING', draw2: 'ULTRA-SCHWUNG',
+    ready: 'BEREIT', flatHint: "Stell dein Handy auf und halte es wie ein Schwert in der Hand", flatSwing: "Auf dem Boden schneidet es nicht. Nimm es in die Hand", weakSwing: "Nur aus dem Handgelenk geht es nicht. Schwing mit dem ganzen Arm", hold: 'Halte dein Handy wie ein Schwert und bleib ruhig', hold2: 'Bleib ruhig – die Konzentration steigt weiter', qi: 'KONZENTRATION', qi2: 'ULTRA-KONZENTRATION', draw: 'SCHWING', draw2: 'ULTRA-SCHWUNG',
     swipeHold: 'Gedrückt halten zum Konzentrieren, dann schnell wischen', swipeHold2: 'Weiter halten – die Konzentration steigt weiter',
     warn: 'Achte darauf, dass niemand und nichts in der Nähe ist, und halte dein Handy gut fest.',
     ok: 'VERSTANDEN', retry: 'NOCHMAL', share: 'AUF X POSTEN', save: 'BILD SPEICHERN', newBest: 'NEUER BESTWERT', rank: 'RANG',
@@ -122,7 +122,7 @@ const I18N = {
   ru: {
     name: ['УЛЬТРА ', 'ИАЙ', 'ГИРИ'], sub: 'О Т   С О Л О М Ы   Д О   Г А Л А К Т И К И',
     start: 'ИГРАТЬ', howto: 'КАК ИГРАТЬ', settings: 'НАСТРОЙКИ', best: 'РЕКОРД',
-    ready: 'СТОЙКА', hold: 'Держи телефон как меч и замри', hold2: 'Не двигайся — концентрация растёт дальше', qi: 'КОНЦЕНТРАЦИЯ', qi2: 'УЛЬТРА-КОНЦЕНТРАЦИЯ', draw: 'РУБИ', draw2: 'УЛЬТРА-УДАР',
+    ready: 'СТОЙКА', flatHint: "Поставьте телефон вертикально и держите его в руке как меч", flatSwing: "На полу он не рубит. Возьмите его в руку", weakSwing: "Одним запястьем не срубить. Взмахните всей рукой", hold: 'Держи телефон как меч и замри', hold2: 'Не двигайся — концентрация растёт дальше', qi: 'КОНЦЕНТРАЦИЯ', qi2: 'УЛЬТРА-КОНЦЕНТРАЦИЯ', draw: 'РУБИ', draw2: 'УЛЬТРА-УДАР',
     swipeHold: 'Удерживай палец для концентрации, затем быстро проведи', swipeHold2: 'Продолжай удерживать — концентрация растёт дальше',
     warn: 'Убедись, что рядом нет людей и предметов, и крепко держи телефон.',
     ok: 'ПОНЯТНО', retry: 'ЕЩЁ РАЗ', share: 'ОПУБЛИКОВАТЬ В X', save: 'СОХРАНИТЬ', newBest: 'НОВЫЙ РЕКОРД', rank: 'РАНГ',
@@ -139,7 +139,7 @@ const I18N = {
   it: {
     name: ['ULTRA ', 'IAI', 'GIRI'], sub: 'D A L L A   P A G L I A   A L L A   G A L A S S I A',
     start: 'GIOCA', howto: 'COME SI GIOCA', settings: 'IMPOSTAZIONI', best: 'RECORD',
-    ready: 'IN GUARDIA', hold: 'Impugna il telefono come una spada e resta immobile', hold2: 'Resta immobile: la concentrazione sale ancora', qi: 'CONCENTRAZIONE', qi2: 'ULTRA CONCENTRAZIONE', draw: 'COLPISCI', draw2: 'ULTRA COLPO',
+    ready: 'IN GUARDIA', flatHint: "Tieni il telefono in verticale, in mano come una spada", flatSwing: "Appoggiato a terra non taglia. Prendilo in mano", weakSwing: "Un colpo di polso non basta. Fendi con tutto il braccio", hold: 'Impugna il telefono come una spada e resta immobile', hold2: 'Resta immobile: la concentrazione sale ancora', qi: 'CONCENTRAZIONE', qi2: 'ULTRA CONCENTRAZIONE', draw: 'COLPISCI', draw2: 'ULTRA COLPO',
     swipeHold: 'Tieni premuto per concentrarti, poi scorri veloce per tagliare', swipeHold2: 'Continua a tenere premuto: la concentrazione sale ancora',
     warn: 'Assicurati che intorno a te non ci siano persone o oggetti e stringi bene il telefono.',
     ok: 'HO CAPITO', retry: 'RIPROVA', share: 'PUBBLICA SU X', save: 'SALVA IMMAGINE', newBest: 'NUOVO RECORD', rank: 'GRADO',
