@@ -691,8 +691,18 @@ function update(rdt) {
       const R = motion.R;
       if (capture) {
         capture.t += rdt;
-        if (capture.t > .18) { const pk = capture; capture = null; fire(.78 * clamp((pk.R - 300) / 1500, 0, 1) + .22 * clamp(pk.A / 38, 0, 1)); }
-      } else if (R < 28 && T - motion.t < .5) qiAdd(rdt / 1.25);
+        if (capture.t > .2) {
+          const pk = capture; capture = null;
+          // 床置き回転・手首だけの小さな振りは無効（重力方向がほぼ変わらない／直線加速度が小さい）
+          if (pk.flat || motion.flat > .5) { motion.cool = T + .8; qi = Math.min(qi, .3); toast(L().flatSwing); }
+          else if (pk.A < 9 || pk.ang < 25) { motion.cool = T + .6; qi = Math.min(qi, .5); toast(L().weakSwing); }
+          else {
+            const rot = clamp((pk.R - 300) / 1500, 0, 1), acc = clamp((pk.A - 9) / 36, 0, 1);
+            fire(Math.sqrt(rot) * Math.sqrt(acc));
+          }
+        }
+      } else if (R < 28 && T - motion.t < .5 && motion.flat < .5) qiAdd(rdt / 1.25);
+      else if (motion.flat >= .5) qiAdd(-rdt * .8);
       else if (R < 300) qiAdd(-rdt * .7 * clamp((R - 28) / 120, 0, 1));
       if (inputMode === 'motion' && stT > 1.1 && T - motion.t > 1.0 && motion.count === 0) { inputMode = 'swipe'; toast(L().motionOff); updReadyUI(); }
     } else {
@@ -850,17 +860,30 @@ function composite() {
 }
 
 // ---------- input: motion ----------
-const motion = { R: 0, A: 0, t: -9, count: 0 };
+const motion = { R: 0, A: 0, t: -9, count: 0, g: [0, 9.8, 0], flat: 0, cool: 0 };
 function onMotion(e) {
   const r = e.rotationRate; if (!r) return;
   const R = Math.hypot(r.alpha || 0, r.beta || 0, r.gamma || 0);
   let Am = 0;
-  if (e.acceleration && e.acceleration.x != null) Am = Math.hypot(e.acceleration.x, e.acceleration.y, e.acceleration.z);
-  else if (e.accelerationIncludingGravity) { const g = e.accelerationIncludingGravity; Am = Math.abs(Math.hypot(g.x || 0, g.y || 0, g.z || 0) - 9.8); }
+  const aig = e.accelerationIncludingGravity, la = e.acceleration;
+  if (la && la.x != null) {
+    Am = Math.hypot(la.x, la.y, la.z);
+    if (aig && aig.x != null) motion.g = [aig.x - la.x, aig.y - la.y, aig.z - la.z];
+  } else if (aig && aig.x != null) {
+    Am = Math.abs(Math.hypot(aig.x, aig.y, aig.z) - 9.8);
+    const g = motion.g; g[0] += (aig.x - g[0]) * .2; g[1] += (aig.y - g[1]) * .2; g[2] += (aig.z - g[2]) * .2;
+  }
+  const g = motion.g, gl = Math.hypot(g[0], g[1], g[2]) || 1;
+  const flatNow = Math.abs(g[2]) / gl > .88 ? 1 : 0; // 画面が上か下を向いて寝ている＝床置き
+  motion.flat += (flatNow - motion.flat) * .15;
   motion.R = R; motion.A = Am; motion.t = T; motion.count++;
   if (state === 'ready' && inputMode === 'motion') {
-    if (capture) { capture.R = Math.max(capture.R, R); capture.A = Math.max(capture.A, Am); }
-    else if (R > 340 && stT > .5) { capture = { R, A: Am, t: 0 }; }
+    const u = [g[0] / gl, g[1] / gl, g[2] / gl];
+    if (capture) {
+      capture.R = Math.max(capture.R, R); capture.A = Math.max(capture.A, Am);
+      const d = clamp(u[0] * capture.g0[0] + u[1] * capture.g0[1] + u[2] * capture.g0[2], -1, 1);
+      capture.ang = Math.max(capture.ang, Math.acos(d) * 180 / Math.PI);
+    } else if (R > 340 && stT > .5 && T > motion.cool) { capture = { R, A: Am, t: 0, g0: u, ang: 0, flat: motion.flat > .5 }; }
   }
 }
 window.addEventListener('devicemotion', onMotion);
@@ -992,7 +1015,7 @@ function fitLogo() {
 }
 function updReadyUI() {
   if (state !== 'ready') return;
-  $('#readyHint').textContent = inputMode === 'swipe' ? L().swipeHold : L().hold;
+  $('#readyHint').textContent = inputMode === 'swipe' ? L().swipeHold : (motion.flat >= .5 ? L().flatHint : L().hold);
   $('#qiFill').style.width = (qi * 100).toFixed(1) + '%';
   $('#qiWrap').classList.toggle('full', qi >= 1);
 }
