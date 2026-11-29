@@ -22,12 +22,13 @@ const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 42
 const rr = (a, b) => a + (b - a) * rnd();
 
 // ---------- sizing ----------
+let LITE = false; try { const v = localStorage.getItem('rz_lite'); LITE = v === null ? ((navigator.hardwareConcurrency || 4) <= 2) : v === '1'; } catch (e) {}
 let W = 0, H = 0, DPR = 1, S = 3, LW = 200, LH = 400, HW = 100, HH = 200, F = 300;
 function resize() {
   if (!innerWidth || !innerHeight) return; // hidden / zero-size view: keep the last size
-  W = innerWidth; H = innerHeight; DPR = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight; DPR = LITE ? 1 : Math.min(devicePixelRatio || 1, 2);
   view.width = fx.width = Math.round(W * DPR); view.height = fx.height = Math.round(H * DPR);
-  S = Math.max(2, Math.round(Math.min(W, H * .62) * DPR / 210));
+  S = Math.max(2, Math.round(Math.min(W, H * .62) * DPR / (LITE ? 150 : 210)));
   LW = Math.ceil(view.width / S); LH = Math.ceil(view.height / S);
   low.width = LW; low.height = LH; HW = LW / 2; HH = LH / 2;
   ctx.imageSmoothingEnabled = false; vctx.imageSmoothingEnabled = false;
@@ -255,7 +256,7 @@ function drawMat(st, ox, oy, oz, M, s0, s1, faces) {
   if (Oc[2] < NEAR && Oc[2] + Uc[2] * len < NEAR) return;
   const fb = fogBucket(Math.max(NEAR, mz));
   const tA_ = TEX[st.pal][fb], tB_ = TEX.matCD[fb], tt = TEX.tie[fb];
-  const far = mz > 9;
+  const far = mz > (LITE ? 5 : 9);
   const step = far ? len : .045;
   let a = 0, k = Math.floor(s0 / .045);
   while (a < len - 1e-4) {
@@ -390,7 +391,7 @@ function drawSky() {
     sunScreen = [x, y, ms];
   } else sunScreen = null;
   // clouds (lit from below)
-  for (const c of clouds) {
+  for (let ci = 0; ci < clouds.length; ci += LITE ? 2 : 1) { const c = clouds[ci];
     const a = c.a + T * c.s * .05;
     if (!skyPt(a - c.w / 2, c.e, tA) || !skyPt(a + c.w / 2, c.e, tB)) continue;
     const th = Math.max(1, c.h * F * 1.6);
@@ -431,8 +432,9 @@ function drawSky() {
   // gravel band
   ctx.globalAlpha = .5; { const a = cam.x - 5, b = cam.x + 12; poly([[a, .001, 3.1], [b, .001, 3.1], [b, .001, 5.1], [a, .001, 5.1]], '#3e3034'); }; ctx.globalAlpha = 1;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  for (const d of groundDots) {
-    toCam(d[0], 0, d[1], tmp); if (tmp[2] < .3 || tmp[2] > 40) continue;
+  const gdN = LITE ? 500 : groundDots.length, gdMax = LITE ? 20 : 40;
+  for (let gi = 0; gi < gdN; gi++) { const d = groundDots[gi];
+    toCam(d[0], 0, d[1], tmp); if (tmp[2] < .3 || tmp[2] > gdMax) continue;
     const x = HW + F * tmp[0] / tmp[2]; if (x < 0 || x > LW) continue;
     const y = HH - F * tmp[1] / tmp[2]; if (y > LH) continue;
     const sz = tmp[2] < 5 ? d[3] + (tmp[2] < 2.5 ? 1 : 0) : 1;
@@ -442,7 +444,7 @@ function drawSky() {
 
 // ---------- particles ----------
 let parts = [], slashes = [];
-function addP(p) { if (parts.length < 700) parts.push(p); }
+function addP(p) { if (parts.length < (LITE ? 200 : 700) && (!LITE || Math.random() < .55)) parts.push(p); }
 function strawBurst(x, y, z, sd, n) {
   for (let i = 0; i < n; i++) addP({ x, y, z, vx: sd * rr(.5, 3) + rr(-.6, .6), vy: rr(-.3, 2.2), vz: rr(-1.4, 1), life: rr(.6, 1.4), t: 0, k: 'straw', c: ['#e8d290', '#b8a258', '#8a7a3e', '#ffcf80'][rnd() * 4 | 0], p: rr(0, 6) });
   for (let i = 0; i < 6; i++) addP({ x, y, z, vx: sd * rr(1, 5), vy: rr(-1.5, 2.5), vz: rr(-2, 2), life: rr(.1, .28), t: 0, k: 'spark', c: rnd() < .5 ? '#ffe2a0' : '#ffffff' });
@@ -471,7 +473,7 @@ function drawParts() {
   ctx.globalAlpha = 1;
   // dust motes in the low sun
   ctx.globalCompositeOperation = 'lighter';
-  for (const f of motes) {
+  for (let mi = 0; mi < motes.length; mi += LITE ? 3 : 1) { const f = motes[mi];
     const mx = cam.x + f.x + Math.sin(T * .3 * f.s + f.p) * .6, my = f.y + Math.sin(T * .5 + f.p * 2) * .2, mz = cam.z + f.z;
     toCam(mx, my, mz, tmp); if (tmp[2] < .3) continue;
     const x = HW + F * tmp[0] / tmp[2], y = HH - F * tmp[1] / tmp[2];
@@ -571,7 +573,7 @@ const RANK_TH = [0, 8, 13, 18, 23, 28, 33, 38];
 const rankOf = n => { let r = 0; for (let i = 0; i < RANK_TH.length; i++) if (n >= RANK_TH[i]) r = i; return r; };
 const pieceCount = () => cutCount + 1;
 // a real cut needs a full swing: peak rotation rate and swept angle over one swing
-const CUT_PEAK = 750, CUT_ANGLE = 75;
+const CUT_PEAK = 750, CUT_ANGLE = 75, ARM_ACC = 9, TILT_MIN = 25;
 const DEBUG = /[?&]debug/.test(location.search);
 const MILESTONE = { 10: '疾風', 20: '迅雷', 28: '烈火', 33: '無双', 38: '神速' };
 
@@ -736,7 +738,8 @@ function update(rdt) {
   if (state === 'ready') {
     if (inputMode === 'motion') {
       const R = motion.R;
-      if (R < 30 && T - motion.t < .5) qi = Math.min(1, qi + rdt / 1.1);
+      if (motion.flat >= .5) qi = Math.max(0, qi - rdt * .8);
+      else if (R < 30 && T - motion.t < .5) qi = Math.min(1, qi + rdt / 1.1);
       else if (R > 60) qi = Math.max(0, qi - rdt * .8);
       if (stT > 1.2 && T - motion.t > 1.0 && motion.count === 0) { inputMode = 'swipe'; toast(L().motionOff); }
     } else if (swipe.down && T - swipe.lastMove > .08) qi = Math.min(1, qi + rdt / 1.0);
@@ -798,7 +801,7 @@ function render() {
     let d;
     if (p.kind === 'wall') { toCam(clamp(cam.x, p.x0, p.x1), 0, p.z, tmp); d = tmp[2]; if (d < .5 || d > 60) continue; if (Math.abs(tmp[0]) > (d + 6) * tanX + 6) continue; }
     else if (p.kind === 'dojo') { toCam(clamp(cam.x, p.x0, p.x1), 0, p.z, tmp); d = tmp[2] + 4; if (d < 1 || d > 70) continue; }
-    else { d = vis(p.x, p.z, p.kind === 'pine' ? 60 : 35); if (d === null || d < .4) continue; }
+    else { d = vis(p.x, p.z, p.kind === 'pine' ? (LITE ? 30 : 60) : (LITE ? 20 : 35)); if (d === null || d < .4) continue; }
     sortList.push([d, 3, p]);
   }
   sortList.sort((a, b) => b[0] - a[0]);
@@ -841,7 +844,7 @@ function composite() {
   vctx.restore();
   fctx.setTransform(1, 0, 0, 1, 0, 0); fctx.clearRect(0, 0, w, h);
   // sun glare (screen space)
-  if (sunScreen) {
+  if (sunScreen && !LITE) {
     const gx = (sunScreen[0] - HW) * S + w / 2, gy = (sunScreen[1] - HH) * S + h / 2;
     fctx.globalCompositeOperation = 'lighter';
     const g = fctx.createRadialGradient(gx, gy, 0, gx, gy, Math.max(w, h) * .7);
@@ -877,27 +880,42 @@ function composite() {
 }
 
 // ---------- input: motion (gyro) ----------
-const motion = { R: 0, A: 0, t: -9, count: 0, sw: null, lt: 0, last: null };
+const motion = { R: 0, A: 0, t: -9, count: 0, sw: null, lt: 0, last: null, g: [0, 9.8, 0], flat: 0, tipT: 0 };
 function onMotion(e) {
   const r = e.rotationRate; if (!r) return;
   const R = Math.hypot(r.alpha || 0, r.beta || 0, r.gamma || 0);
   let Am = 0;
-  if (e.acceleration && e.acceleration.x != null) Am = Math.hypot(e.acceleration.x, e.acceleration.y, e.acceleration.z);
-  else if (e.accelerationIncludingGravity) { const g = e.accelerationIncludingGravity; Am = Math.abs(Math.hypot(g.x || 0, g.y || 0, g.z || 0) - 9.8); }
+  const aig = e.accelerationIncludingGravity, la = e.acceleration;
+  if (la && la.x != null) {
+    Am = Math.hypot(la.x, la.y, la.z);
+    if (aig && aig.x != null) motion.g = [aig.x - la.x, aig.y - la.y, aig.z - la.z];
+  } else if (aig && aig.x != null) {
+    Am = Math.abs(Math.hypot(aig.x, aig.y, aig.z) - 9.8);
+    const g0 = motion.g; g0[0] += (aig.x - g0[0]) * .2; g0[1] += (aig.y - g0[1]) * .2; g0[2] += (aig.z - g0[2]) * .2;
+  }
+  const g = motion.g, gl = Math.hypot(g[0], g[1], g[2]) || 1;
+  const u = [g[0] / gl, g[1] / gl, g[2] / gl];
+  motion.flat += ((Math.abs(u[2]) > .88 ? 1 : 0) - motion.flat) * .15; // screen facing up/down = lying on the floor
   motion.R = R; motion.A = Am; motion.t = T; motion.count++;
   const now = performance.now(); const dts = clamp((now - (motion.lt || now)) / 1000, 0, .05); motion.lt = now;
   if (inputMode !== 'motion') return;
   const sw = motion.sw;
   if (sw) {
     // one swing = from crossing the trigger until the rate falls well below its peak (the reversal)
-    sw.peak = Math.max(sw.peak, R); sw.ang += R * dts;
+    sw.peak = Math.max(sw.peak, R); sw.ang += R * dts; sw.A = Math.max(sw.A, Am);
+    sw.gang = Math.max(sw.gang, Math.acos(clamp(u[0] * sw.g0[0] + u[1] * sw.g0[1] + u[2] * sw.g0[2], -1, 1)) * 180 / Math.PI);
     if (R < Math.max(120, sw.peak * .35) || now - sw.t0 > 450) {
       motion.sw = null; armed = true; motion.last = { peak: sw.peak | 0, ang: sw.ang | 0 };
-      const ok = sw.peak >= CUT_PEAK && sw.ang >= CUT_ANGLE;
+      // spinning the phone on the floor: gravity hardly moves. Wrist-only flick: little linear acceleration.
+      const flat = sw.flat || motion.flat > .5;
+      const big = sw.peak >= CUT_PEAK && sw.ang >= CUT_ANGLE;
+      const arm = sw.A >= ARM_ACC && sw.gang >= TILT_MIN;
+      const ok = !flat && big && arm;
       if (kata.pend && !kata.pend.resolved && kata.pend.ok === undefined) kata.pend.ok = ok;
-      if (DEBUG) dbgLine(`${sw.peak | 0}°/s  ${sw.ang | 0}°  ${ok ? 'OK' : 'NG'}`);
+      if (!ok && T > motion.tipT) { motion.tipT = T + 2.5; toast(flat ? L().flatSwing : L().weakSwing); }
+      if (DEBUG) dbgLine(`${sw.peak | 0}°/s ${sw.ang | 0}° a${sw.A.toFixed(0)} g${sw.gang | 0}° ${flat ? 'FLAT' : ok ? 'OK' : 'NG'}`);
     }
-  } else if (R > 350 && armed && trySwing()) motion.sw = { peak: R, ang: R * dts, t0: now };
+  } else if (R > 350 && armed && trySwing()) motion.sw = { peak: R, ang: R * dts, t0: now, A: Am, g0: u, gang: 0, flat: motion.flat > .5 };
 }
 window.addEventListener('devicemotion', onMotion);
 async function requestMotion() {
@@ -1036,7 +1054,8 @@ function applyLang() {
   $('#howList').innerHTML = t.how.map(s => `<li>${s}</li>`).join('');
   $('#cUnit').textContent = t.unit;
   $('#qiLabel').textContent = t.qi;
-  $('#bSound').textContent = soundOn ? t.on : t.off;
+  $('#bSound').textContent = soundOn ? t.on : t.off; $('#bLite').textContent = LITE ? t.on : t.off;
+  $('#bSound').classList.toggle('on', soundOn); $('#bLite').classList.toggle('on', LITE);
   $('#langList').innerHTML = Object.keys(LANG_NAMES).map(k => `<button data-l="${k}" class="${k === lang ? 'on' : ''}">${LANG_NAMES[k]}</button>`).join('');
   $('#bestNum').textContent = best;
   updReadyUI(); fitLogo(); updShareLink();
@@ -1049,7 +1068,7 @@ function fitLogo() {
 }
 function updReadyUI() {
   if (state !== 'ready') return;
-  $('#readyHint').textContent = inputMode === 'swipe' ? L().swipeHold : L().hold;
+  $('#readyHint').textContent = inputMode === 'swipe' ? L().swipeHold : (motion.flat >= .5 ? L().flatHint : L().hold);
   $('#qiFill').style.width = (qi * 100).toFixed(1) + '%';
   $('#qiWrap').classList.toggle('full', qi >= 1);
 }
@@ -1148,7 +1167,7 @@ async function doSave() {
 let dbgEl = null; const dbgLog = [];
 function dbgLine(t) {
   if (!dbgEl) { dbgEl = document.createElement('div'); dbgEl.style.cssText = 'position:absolute;left:8px;bottom:8px;z-index:30;font:600 12px/1.45 ui-monospace,monospace;color:#fff;background:rgba(0,0,0,.55);padding:6px 8px;pointer-events:none;white-space:pre'; app.appendChild(dbgEl); }
-  dbgLog.unshift(t); dbgLog.length = Math.min(dbgLog.length, 8); dbgEl.textContent = `cut: >=${CUT_PEAK}°/s & >=${CUT_ANGLE}°\n` + dbgLog.join('\n');
+  dbgLog.unshift(t); dbgLog.length = Math.min(dbgLog.length, 8); dbgEl.textContent = `cut: >=${CUT_PEAK}°/s >=${CUT_ANGLE}° a>=${ARM_ACC} g>=${TILT_MIN}°\n` + dbgLog.join('\n');
 }
 
 // ---------- buttons ----------
@@ -1166,6 +1185,7 @@ $('#bWarnOk').onclick = () => { warned = true; try { localStorage.setItem('rz_wa
 $('#bHow').onclick = () => $('#mHow').classList.add('on');
 $('#bSet').onclick = () => $('#mSet').classList.add('on');
 for (const m of document.querySelectorAll('.modal')) m.addEventListener('click', e => { if (e.target === m || e.target.hasAttribute('data-close')) { if (m.id !== 'mWarn') m.classList.remove('on'); } });
+$('#bLite').onclick = () => { LITE = !LITE; try { localStorage.setItem('rz_lite', LITE ? '1' : '0'); } catch (e) {} parts.length = Math.min(parts.length, 200); resize(); applyLang(); };
 $('#bSound').onclick = () => { soundOn = !soundOn; try { localStorage.setItem('rz_snd', soundOn ? '1' : '0'); } catch (e) {} A.setOn(soundOn); applyLang(); };
 $('#langList').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; lang = b.dataset.l; try { localStorage.setItem('rz_lang', lang); } catch (e) {} applyLang(); });
 $('#bRetry').onclick = () => startReady();
@@ -1174,6 +1194,21 @@ $('#bBackR').onclick = () => go('title');
 $('#bShare').addEventListener('click', onShareClick);
 $('#bSave').onclick = () => doSave();
 document.addEventListener('gesturestart', e => e.preventDefault());
+document.addEventListener('gesturechange', e => e.preventDefault());
+document.addEventListener('touchmove', e => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
+// iOS Safari ignores user-scalable=no: a quick second tap would double-tap-zoom and shift the screen,
+// so the wrong button reacts. Stop the zoom on fast repeat taps and click the button ourselves.
+let lastTouchEnd = 0;
+document.addEventListener('touchend', e => {
+  const now = performance.now();
+  if (now - lastTouchEnd < 380) {
+    e.preventDefault();
+    const b = e.target.closest && e.target.closest('button, a');
+    if (b) b.click();
+  }
+  lastTouchEnd = now;
+}, { passive: false });
+document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
 let bellDone = false;
 document.addEventListener('pointerdown', () => { A.unlock(); if (!bellDone) { bellDone = true; A.bell(); } }, { once: false });
 
@@ -1181,6 +1216,7 @@ document.addEventListener('pointerdown', () => { A.unlock(); if (!bellDone) { be
 let last = performance.now();
 function loop(now) {
   requestAnimationFrame(loop); // schedule first so one bad frame can never stop the game
+  if (LITE && now - last < 30) return; // lite mode runs at 30fps
   const dt = Math.min(.05, (now - last) / 1000); last = now;
   if (!W || !H) { resize(); if (!W || !H) return; }
   try { update(dt); render(); } catch (e) { console.warn(e); }
