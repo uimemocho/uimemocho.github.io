@@ -566,7 +566,8 @@ function resetWorld() {
   for (const b of row) { b.cut = false; b.piece = null; b.shake = 0; }
   parts = []; slashes = []; wave.on = false; cutCount = 0; N = 0;
 }
-function setScreen(id) { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); }
+var uiLockT = 0, starting = false;
+function setScreen(id) { uiLockT = performance.now() + 400; for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); }
 function go(s) {
   state = s; stT = 0;
   if (s === 'title') { setScreen('sTitle'); app.classList.remove('cine'); resetWorld(); }
@@ -1009,7 +1010,7 @@ function applyLang() {
   $('#bSound').textContent = soundOn ? t.on : t.off;
   $('#bLite').textContent = LITE ? t.on : t.off;
   $('#bSound').classList.toggle('on', soundOn); $('#bLite').classList.toggle('on', LITE);
-  $('#langList').innerHTML = Object.keys(LANG_NAMES).map(k => `<button data-l="${k}" class="${k === lang ? 'on' : ''}">${LANG_NAMES[k]}</button>`).join('');
+  const LL = $('#langList'); if (!LL.children.length) LL.innerHTML = Object.keys(LANG_NAMES).map(k => `<button data-l="${k}">${LANG_NAMES[k]}</button>`).join(''); for (const b of LL.children) b.classList.toggle('on', b.dataset.l === lang);
   $('#bestNum').textContent = best;
   updShareLink(); updReadyUI(); fitLogo(); if (typeof preloadFonts === 'function') try { preloadFonts(); } catch (e) {}
 }
@@ -1109,6 +1110,10 @@ async function doSave() {
 // ---------- buttons ----------
 let warned = false; try { warned = localStorage.getItem('iai_warn') === '1'; } catch (e) {}
 async function startReady() {
+  if (starting) return; starting = true;
+  try { await startReady0(); } finally { starting = false; uiLockT = performance.now() + 400; }
+}
+async function startReady0() {
   A.unlock();
   const ok = await requestMotion();
   inputMode = ok ? 'motion' : 'swipe';
@@ -1116,17 +1121,23 @@ async function startReady() {
   go('ready');
   if (!ok) toast(L().motionOff);
 }
-$('#bStart').onclick = () => { A.unlock(); if (!warned) { $('#mWarn').classList.add('on'); return; } startReady(); };
-$('#bWarnOk').onclick = () => { warned = true; try { localStorage.setItem('iai_warn', '1'); } catch (e) {} $('#mWarn').classList.remove('on'); startReady(); };
-$('#bHow').onclick = () => $('#mHow').classList.add('on');
-$('#bSet').onclick = () => $('#mSet').classList.add('on');
-for (const m of document.querySelectorAll('.modal')) m.addEventListener('click', e => { if (e.target === m || e.target.hasAttribute('data-close')) { if (m.id !== 'mWarn') m.classList.remove('on'); } });
-$('#bLite').onclick = () => { LITE = !LITE; try { localStorage.setItem('iai_lite', LITE ? '1' : '0'); } catch (e) {} parts.length = Math.min(parts.length, 200); resize(); applyLang(); };
-$('#bSound').onclick = () => { soundOn = !soundOn; try { localStorage.setItem('iai_snd', soundOn ? '1' : '0'); } catch (e) {} A.setOn(soundOn); applyLang(); };
-$('#langList').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; lang = b.dataset.l; try { localStorage.setItem('iai_lang', lang); } catch (e) {} applyLang(); });
-$('#bRetry').onclick = () => startReady();
-$('#bBack').onclick = () => go('title');
-$('#bBackR').onclick = () => go('title');
+// ---------- tap guard: one action per tap; nothing behind a modal or a fading screen reacts ----------
+const modalOn = () => !!document.querySelector('.modal.on');
+const tapOk = () => performance.now() > uiLockT && !starting;
+const titleOk = () => tapOk() && state === 'title' && !modalOn();
+const openM = id => { uiLockT = performance.now() + 380; $(id).classList.add('on'); };
+const closeM = m => { uiLockT = performance.now() + 380; m.classList.remove('on'); };
+$('#bStart').onclick = () => { if (!titleOk()) return; A.unlock(); if (!warned) { openM('#mWarn'); return; } startReady(); };
+$('#bWarnOk').onclick = () => { if (!tapOk() || !$('#mWarn').classList.contains('on')) return; warned = true; try { localStorage.setItem('iai_warn', '1'); } catch (e) {} closeM($('#mWarn')); startReady(); };
+$('#bHow').onclick = () => { if (titleOk()) openM('#mHow'); };
+$('#bSet').onclick = () => { if (titleOk()) openM('#mSet'); };
+for (const m of document.querySelectorAll('.modal')) m.addEventListener('click', e => { if (!m.classList.contains('on') || performance.now() < uiLockT) return; if (e.target === m || e.target.hasAttribute('data-close')) { if (m.id !== 'mWarn') closeM(m); } });
+$('#bLite').onclick = () => { if (!$('#mSet').classList.contains('on')) return; LITE = !LITE; try { localStorage.setItem('iai_lite', LITE ? '1' : '0'); } catch (e) {} parts.length = Math.min(parts.length, 200); resize(); applyLang(); };
+$('#bSound').onclick = () => { if (!$('#mSet').classList.contains('on')) return; soundOn = !soundOn; try { localStorage.setItem('iai_snd', soundOn ? '1' : '0'); } catch (e) {} A.setOn(soundOn); applyLang(); };
+$('#langList').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !$('#mSet').classList.contains('on')) return; lang = b.dataset.l; try { localStorage.setItem('iai_lang', lang); } catch (e) {} applyLang(); });
+$('#bRetry').onclick = () => { if (tapOk() && state === 'result') startReady(); };
+$('#bBack').onclick = () => { if (tapOk() && state === 'result') go('title'); };  // result screen
+$('#bBackR').onclick = () => { if (tapOk() && state === 'ready') go('title'); };  // ready screen
 $('#bShare').addEventListener('click', onShareClick);
 $('#bSave').onclick = () => doSave();
 document.addEventListener('gesturestart', e => e.preventDefault());

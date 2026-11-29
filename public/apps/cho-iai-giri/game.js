@@ -1215,7 +1215,8 @@ function fmtDist(m) {
   const km = m / 1000; return [km >= 1e5 ? nf(km, true) : nf(km), 'km'];
 }
 const canCut = o => REACH >= o.stage + (o.jj + 1) / o.cnt - 1e-9;
-function setScreen(id) { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); }
+var uiLockT = 0, starting = false;
+function setScreen(id) { uiLockT = performance.now() + 400; for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); }
 function loadScene(i) { sceneI = i; scene = getScene(i); for (const o of scene.objs.concat(scene.deco)) { o.cut = false; o.piece = null; o.shake = 0; o.bx = o.by = o.bz = 0; o.gal = null; } deb.length = 0; attachScene(scene); for (const m of waveLayers) root.add(m); if (debM) root.add(debM); if (ringM) root.add(ringM, ringD); if (trailM) { root.add(trailM); trailH.length = 0; } orbit = null; ringO = null; ringF = 0; parts = []; slashes = []; nextIdx = 0; cutsInScene = 0; A.scene(SCENES[i]); }
 function resetAll() { loadScene(0); wave.on = false; trans = null; finalObj = null; stopped = false; galaxyDone = false; rDisp = 0; shownStage = -1; slowT = 0; }
 function go(s) {
@@ -1985,7 +1986,7 @@ function applyLang() {
   $('.logo .lc').textContent = t.name[0]; $('.logo .la').textContent = t.name[1]; $('.logo .lb').textContent = t.name[2];
   $('#howList').innerHTML = t.how.map(s => `<li>${s}</li>`).join('');
   $('#bSound').textContent = soundOn ? t.on : t.off;
-  $('#langList').innerHTML = Object.keys(LANG_NAMES).map(k => `<button data-l="${k}" class="${k === lang ? 'on' : ''}">${LANG_NAMES[k]}</button>`).join('');
+  const LL = $('#langList'); if (!LL.children.length) LL.innerHTML = Object.keys(LANG_NAMES).map(k => `<button data-l="${k}">${LANG_NAMES[k]}</button>`).join(''); for (const b of LL.children) b.classList.toggle('on', b.dataset.l === lang);
   $('#hLbl').textContent = t.dist.toUpperCase();
   updBest(); updShareLink(); updReadyUI(); fitLogo(); preloadFonts();
 }
@@ -2083,17 +2084,27 @@ async function doSave() {
 
 // ---------- buttons ----------
 let warned = false; try { warned = localStorage.getItem('choiai_warn') === '1'; } catch (e) {}
-async function startReady() { A.unlock(); const ok = await requestMotion(); inputMode = ok ? 'motion' : 'swipe'; motion.count = 0; go('ready'); if (!ok) toast(tx().motionOff); }
-$('#bStart').onclick = () => { A.unlock(); if (!warned) { $('#mWarn').classList.add('on'); return; } startReady(); };
-$('#bWarnOk').onclick = () => { warned = true; try { localStorage.setItem('choiai_warn', '1'); } catch (e) {} $('#mWarn').classList.remove('on'); startReady(); };
-$('#bHow').onclick = () => $('#mHow').classList.add('on');
-$('#bSet').onclick = () => $('#mSet').classList.add('on');
-for (const m of document.querySelectorAll('.modal')) m.addEventListener('click', e => { if (e.target === m || e.target.hasAttribute('data-close')) { if (m.id !== 'mWarn') m.classList.remove('on'); } });
-$('#bSound').onclick = () => { soundOn = !soundOn; try { localStorage.setItem('choiai_snd', soundOn ? '1' : '0'); } catch (e) {} A.setOn(soundOn); applyLang(); };
-$('#langList').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; lang = b.dataset.l; try { localStorage.setItem('choiai_lang', lang); } catch (e) {} applyLang(); });
-$('#bRetry').onclick = () => startReady();
-$('#bBack').onclick = () => go('title');
-$('#bBackR').onclick = () => go('title');
+async function startReady() {
+  if (starting) return; starting = true;
+  try { await startReady0(); } finally { starting = false; uiLockT = performance.now() + 400; }
+}
+async function startReady0() { A.unlock(); const ok = await requestMotion(); inputMode = ok ? 'motion' : 'swipe'; motion.count = 0; go('ready'); if (!ok) toast(tx().motionOff); }
+// ---------- tap guard: one action per tap; nothing behind a modal or a fading screen reacts ----------
+const modalOn = () => !!document.querySelector('.modal.on');
+const tapOk = () => performance.now() > uiLockT && !starting;
+const titleOk = () => tapOk() && state === 'title' && !modalOn();
+const openM = id => { uiLockT = performance.now() + 380; $(id).classList.add('on'); };
+const closeM = m => { uiLockT = performance.now() + 380; m.classList.remove('on'); };
+$('#bStart').onclick = () => { if (!titleOk()) return; A.unlock(); if (!warned) { openM('#mWarn'); return; } startReady(); };
+$('#bWarnOk').onclick = () => { if (!tapOk() || !$('#mWarn').classList.contains('on')) return; warned = true; try { localStorage.setItem('choiai_warn', '1'); } catch (e) {} closeM($('#mWarn')); startReady(); };
+$('#bHow').onclick = () => { if (titleOk()) openM('#mHow'); };
+$('#bSet').onclick = () => { if (titleOk()) openM('#mSet'); };
+for (const m of document.querySelectorAll('.modal')) m.addEventListener('click', e => { if (!m.classList.contains('on') || performance.now() < uiLockT) return; if (e.target === m || e.target.hasAttribute('data-close')) { if (m.id !== 'mWarn') closeM(m); } });
+$('#bSound').onclick = () => { if (!$('#mSet').classList.contains('on')) return; soundOn = !soundOn; try { localStorage.setItem('choiai_snd', soundOn ? '1' : '0'); } catch (e) {} A.setOn(soundOn); applyLang(); };
+$('#langList').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !$('#mSet').classList.contains('on')) return; lang = b.dataset.l; try { localStorage.setItem('choiai_lang', lang); } catch (e) {} applyLang(); });
+$('#bRetry').onclick = () => { if (tapOk() && state === 'result') startReady(); };
+$('#bBack').onclick = () => { if (tapOk() && state === 'result') go('title'); };  // result screen
+$('#bBackR').onclick = () => { if (tapOk() && state === 'ready') go('title'); };  // ready screen
 $('#bShare').addEventListener('click', onShareClick);
 $('#bSave').onclick = () => doSave();
 document.addEventListener('gesturestart', e => e.preventDefault());
