@@ -1008,6 +1008,7 @@ function applyLang() {
   $('#qiLabel').textContent = t.qi; $('#drawCall').textContent = t.draw;
   $('#bSound').textContent = soundOn ? t.on : t.off;
   $('#bLite').textContent = LITE ? t.on : t.off;
+  $('#bSound').classList.toggle('on', soundOn); $('#bLite').classList.toggle('on', LITE);
   $('#langList').innerHTML = Object.keys(LANG_NAMES).map(k => `<button data-l="${k}" class="${k === lang ? 'on' : ''}">${LANG_NAMES[k]}</button>`).join('');
   $('#bestNum').textContent = best;
   updShareLink(); updReadyUI(); fitLogo(); if (typeof preloadFonts === 'function') try { preloadFonts(); } catch (e) {}
