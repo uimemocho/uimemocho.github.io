@@ -29,10 +29,12 @@ function fbm3(x, y, z, o = 4) { let s = 0, a = .5, f = 1, t = 0; for (let i = 0;
 
 // ---------- sizing ----------
 let W = 0, H = 0, DPR = 1, S = 3, LW = 200, LH = 400, HW = 100, HH = 200, F = 300;
+// lite mode (settings; on by default for low-core devices): lower internal resolution, 30 fps, fewer particles / props / overlay lines
+let LITE = false; try { const v = localStorage.getItem('choiai_lite'); LITE = v === null ? ((navigator.hardwareConcurrency || 4) <= 2) : v === '1'; } catch (e) {}
 function resize() {
-  W = innerWidth; H = innerHeight; DPR = Math.min(devicePixelRatio || 1, 1.5);
+  W = innerWidth; H = innerHeight; DPR = LITE ? 1 : Math.min(devicePixelRatio || 1, 1.5);
   view.width = fx.width = Math.round(W * DPR); view.height = fx.height = Math.round(H * DPR);
-  LW = Math.min(300, Math.round(W * DPR)); S = view.width / LW; LH = Math.round(LW * H / W);
+  LW = Math.min(LITE ? 200 : 300, Math.round(W * DPR)); S = view.width / LW; LH = Math.round(LW * H / W);
   skyC.width = ovC.width = LW; skyC.height = ovC.height = LH; HW = LW / 2; HH = LH / 2;
   skyCtx.imageSmoothingEnabled = ovCtx.imageSmoothingEnabled = false; vctx.imageSmoothingEnabled = false;
   if (renderer) renderer.setSize(LW, LH, false);
@@ -720,6 +722,7 @@ function sync3D() {
   for (const o of scene.deco) {
     const ms = o.mesh; if (!ms) continue; const hw = o.w * .5;
     let vis = !(Math.abs(cam.x - o.x) < hw + .3 && Math.abs(cam.z - o.z) < hw + .3 && cam.y < o.y + o.h);
+    if (vis && LITE && !o.dz && (o.lh ?? (o.lh = hs(o.x * 7 | 0, o.z * 7 | 0, 5))) < .45) vis = false;
     if (vis && occ && !o.blast) {
       const t = ((o.x - cam.x) * dx0 + (o.z - cam.z) * dz0) / L2;
       if (t > 0 && t < 1) { const px2 = cam.x + dx0 * t, pz2 = cam.z + dz0 * t, d = Math.hypot(o.x - px2, o.z - pz2), sy = cam.y + (wave.y - cam.y) * t; if (d < hw * 1.15 + .2 && o.y + o.h > sy) o.occT = T; }
@@ -835,7 +838,7 @@ function shockAt(x, y, z, size) { const s = shocks.find(q => q.t >= q.life) || s
 function shockFlat(x, y, z, size) { if (!shocks.length) return; const s = shocks.find(q => q.t >= q.life) || shocks[1]; s.t = 0; s.s = size; s.flat = true; s.life = .6; s.m.position.set(-x, y, z); s.m.visible = true; }
 const _c = new THREE.Color(), _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _sv = new THREE.Vector3();
 function debris(x, y, z, size, cols, n, speed, sp) {
-  if (!debM) return;
+  if (!debM) return; if (LITE) n = Math.ceil(n * .45);
   for (let i = 0; i < n; i++) {
     if (deb.length >= DEB) deb.shift();
     deb.push({ x: x + rr(-.4, .4) * size, y: y + rr(-.2, .5) * size, z: z + rr(-.4, .4) * size, vx: rr(-.3, 1) * speed, vy: rr(.2, 1.1) * speed, vz: rr(-.6, .6) * speed, r: rr(0, 6), w: rr(-12, 12), s: size * rr(.03, .08), c: pick(cols, rnd()), t: 0, life: rr(1.2, 2.2), g: sp ? 0 : 1 });
@@ -1008,7 +1011,7 @@ const warpP = [];
 function drawWarp(k) {
   if (!(state === 'chase' || state === 'final' || state === 'wide') || !wave.on) return;
   const S = Math.max(6, cs) * 3.2, L = S * 7, sp = clamp(wave.v / Math.max(1, cs), 0, 40), len = Math.min(L * .45, wave.v * .085 + S * .04);
-  while (warpP.length < 190) warpP.push({ x: 0, y: 0, z: -1e9, s: 0 });
+  const wN = LITE ? 80 : 190; while (warpP.length < wN) warpP.push({ x: 0, y: 0, z: -1e9, s: 0 }); if (warpP.length > wN) warpP.length = wN;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
   const kk = k * clamp(sp / 8, .2, 1);
   for (const p of warpP) {
@@ -1032,7 +1035,7 @@ function drawSpace(K) {
 
 // ---------- particles ----------
 let parts = [], slashes = [];
-function addP(p) { if (parts.length < 900) parts.push(p); }
+function addP(p) { if (parts.length < (LITE ? 220 : 900) && (!LITE || Math.random() < .55)) parts.push(p); }
 const hx6 = c => '#' + (c & 0xffffff).toString(16).padStart(6, '0');
 function burst(o) {
   const s = o.fs, x = o.x, y = o.cutY, z = o.z, sp = !!scene.space;
@@ -1667,7 +1670,7 @@ const snapC = document.createElement('canvas'), snapX = snapC.getContext('2d');
 function glassInit(tr, w, h) {
   const g = tr.glass = { w, h, ix: w * .5, iy: h * .55, br: [], rings: [] };
   if (proj(wave.x, wave.y + wave.hw * .2, wave.z + wave.hw * .3, tA)) { g.ix = clamp(tA[3] * w / LW, w * .2, w * .8); g.iy = clamp(tA[4] * h / LH, h * .3, h * .75); }
-  const D = Math.hypot(w, h), NB = 18;
+  const D = Math.hypot(w, h), NB = LITE ? 12 : 18;
   g.ang = []; for (let i = 0; i < NB; i++) g.ang.push(i / NB * 6.283 + (Math.random() - .5) * .25);
   for (let i = 0; i < NB; i++) { const pts = [[g.ix, g.iy]]; let a = g.ang[i], x = g.ix, y = g.iy; const L = D * (.05 + Math.random() * .03); for (let k = 0; k < 16; k++) { a += (Math.random() - .5) * .35; x += Math.cos(a) * L; y += Math.sin(a) * L; pts.push([x, y]); } g.br.push({ pts, d: Math.random() * .12 }); }
   // the main slash crack straight across
@@ -1826,7 +1829,7 @@ function composite() {
   }
 }
 function focusLines(c, w, h, k) {
-  const cx = w / 2, cy = h * .5, R = Math.hypot(w, h) * .62, n = 120, fr = Math.floor(T * 22), mn = Math.min(w, h);
+  const cx = w / 2, cy = h * .5, R = Math.hypot(w, h) * .62, n = LITE ? 60 : 120, fr = Math.floor(T * 22), mn = Math.min(w, h);
   c.save(); c.globalCompositeOperation = 'source-over';
   for (let pass = 0; pass < 2; pass++) {
     c.beginPath();
@@ -1985,7 +1988,8 @@ function applyLang() {
   for (const el of document.querySelectorAll('[data-t]')) { const v = t[el.dataset.t]; if (typeof v === 'string') el.textContent = v; }
   $('.logo .lc').textContent = t.name[0]; $('.logo .la').textContent = t.name[1]; $('.logo .lb').textContent = t.name[2];
   $('#howList').innerHTML = t.how.map(s => `<li>${s}</li>`).join('');
-  $('#bSound').textContent = soundOn ? t.on : t.off;
+  $('#bSound').textContent = soundOn ? t.on : t.off; $('#bLite').textContent = LITE ? t.on : t.off;
+  $('#bSound').classList.toggle('on', soundOn); $('#bLite').classList.toggle('on', LITE);
   const LL = $('#langList'); if (!LL.children.length) LL.innerHTML = Object.keys(LANG_NAMES).map(k => `<button data-l="${k}">${LANG_NAMES[k]}</button>`).join(''); for (const b of LL.children) b.classList.toggle('on', b.dataset.l === lang);
   $('#hLbl').textContent = t.dist.toUpperCase();
   updBest(); updShareLink(); updReadyUI(); fitLogo(); preloadFonts();
@@ -2100,6 +2104,7 @@ $('#bWarnOk').onclick = () => { if (!tapOk() || !$('#mWarn').classList.contains(
 $('#bHow').onclick = () => { if (titleOk()) openM('#mHow'); };
 $('#bSet').onclick = () => { if (titleOk()) openM('#mSet'); };
 for (const m of document.querySelectorAll('.modal')) m.addEventListener('click', e => { if (!m.classList.contains('on') || performance.now() < uiLockT) return; if (e.target === m || e.target.hasAttribute('data-close')) { if (m.id !== 'mWarn') closeM(m); } });
+$('#bLite').onclick = () => { if (!$('#mSet').classList.contains('on')) return; LITE = !LITE; try { localStorage.setItem('choiai_lite', LITE ? '1' : '0'); } catch (e) {} parts.length = Math.min(parts.length, 200); resize(); applyLang(); };
 $('#bSound').onclick = () => { if (!$('#mSet').classList.contains('on')) return; soundOn = !soundOn; try { localStorage.setItem('choiai_snd', soundOn ? '1' : '0'); } catch (e) {} A.setOn(soundOn); applyLang(); };
 $('#langList').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !$('#mSet').classList.contains('on')) return; lang = b.dataset.l; try { localStorage.setItem('choiai_lang', lang); } catch (e) {} applyLang(); });
 $('#bRetry').onclick = () => { if (tapOk() && state === 'result') startReady(); };
@@ -2108,10 +2113,20 @@ $('#bBackR').onclick = () => { if (tapOk() && state === 'ready') go('title'); };
 $('#bShare').addEventListener('click', onShareClick);
 $('#bSave').onclick = () => doSave();
 document.addEventListener('gesturestart', e => e.preventDefault());
+// iOS Safari ignores user-scalable=no: fast repeated taps on buttons trigger double-tap zoom, the page shifts and a
+// different button reacts. A second quick tap cancels the zoom and clicks the button itself (same fix as 居合斬り).
+let lastTouchEnd = 0;
+document.addEventListener('touchend', e => {
+  const now = performance.now();
+  if (now - lastTouchEnd < 380) { e.preventDefault(); const b = e.target.closest && e.target.closest('button, a'); if (b) b.click(); }
+  lastTouchEnd = now;
+}, { passive: false });
+document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
 
 // ---------- loop ----------
 let last = performance.now();
 function loop(now) {
+  if (LITE && now - last < 30) { requestAnimationFrame(loop); return; } // lite mode runs at 30 fps
   const raw = Math.min(.05, (now - last) / 1000); last = now;
   if (DBG.on) { DBG.acc += raw; DBG.n++; if (DBG.acc > .5) { DBG.fps = Math.round(DBG.n / DBG.acc); DBG.acc = 0; DBG.n = 0; const e = $('#dFps'); if (e) e.textContent = `${DBG.fps} fps  ${tx().stages[stageOf(Math.max(rDisp, .01))]}  ${state}`; } }
   update(raw * DBG.speed); render(); requestAnimationFrame(loop);
