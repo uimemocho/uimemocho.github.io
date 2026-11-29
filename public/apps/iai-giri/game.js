@@ -18,11 +18,12 @@ const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 42
 const rr = (a, b) => a + (b - a) * rnd();
 
 // ---------- sizing ----------
+let LITE = false; try { const v = localStorage.getItem('iai_lite'); LITE = v === null ? ((navigator.hardwareConcurrency || 4) <= 2) : v === '1'; } catch (e) {}
 let W = 0, H = 0, DPR = 1, S = 3, LW = 200, LH = 400, HW = 100, HH = 200, F = 300;
 function resize() {
-  W = innerWidth; H = innerHeight; DPR = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight; DPR = LITE ? 1 : Math.min(devicePixelRatio || 1, 2);
   view.width = fx.width = Math.round(W * DPR); view.height = fx.height = Math.round(H * DPR);
-  S = Math.max(2, Math.round(W * DPR / 210));
+  S = Math.max(2, Math.round(W * DPR / (LITE ? 150 : 210)));
   LW = Math.ceil(view.width / S); LH = Math.ceil(view.height / S);
   low.width = LW; low.height = LH; HW = LW / 2; HH = LH / 2;
   ctx.imageSmoothingEnabled = false; vctx.imageSmoothingEnabled = false;
@@ -267,7 +268,7 @@ function drawStalk(b, ox, oy, oz, M, s0, s1, nodeOff, opts) {
   const mz = Oc[2] + Uc[2] * (s1 - s0) * .5;
   if (mz < NEAR && Oc[2] + Uc[2] * (s1 - s0) < NEAR) return;
   const fb = Math.min(NFOG - 1, fogBucket(Math.max(Oc[2], mz)) + (b.row ? 0 : 1));
-  const far = mz > 24;
+  const far = mz > (LITE ? 12 : 24);
   const tx = TEX[b.type][fb], tn = TEX.node[fb], td = TEX.nodeD[fb], tsh = TEX.sheath[fb];
   const nodes = b.nodes; const r = b.r;
   const len = s1 - s0;
@@ -293,7 +294,7 @@ function drawStalk(b, ox, oy, oz, M, s0, s1, nodeOff, opts) {
   if (opts && opts.topFace) drawFace(Oc[0] + Uc[0] * len, Oc[1] + Uc[1] * len, Oc[2] + Uc[2] * len, Uc[0], Uc[1], Uc[2], r, fb, 1);
   if (opts && opts.botFace) drawFace(Oc[0], Oc[1], Oc[2], Uc[0], Uc[1], Uc[2], r, fb, -1);
   // leaves
-  if (opts && opts.leaves && mz < 70) {
+  if (opts && opts.leaves && mz < (LITE ? 30 : 70)) {
     const lv = b.leaves; const tb = TEX.branch[fb];
     for (let i = 0; i < lv.length; i++) {
       const L = lv[i]; if (L.s < s0 + .3) continue;
@@ -303,7 +304,7 @@ function drawStalk(b, ox, oy, oz, M, s0, s1, nodeOff, opts) {
       toCamDir(tmp[0], tmp[1], tmp[2], tmp2);
       const lx = Oc[0] + tmp2[0], ly = Oc[1] + tmp2[1], lz = Oc[2] + tmp2[2];
       if (lz < .3) continue;
-      if (L.br && !far) {
+      if (L.br && !far && !LITE) {
         const bs = sl - .25;
         drawSeg(Oc[0] + Uc[0] * bs, Oc[1] + Uc[1] * bs, Oc[2] + Uc[2] * bs, lx, ly, lz, .008, tb);
       }
@@ -352,7 +353,7 @@ function drawSky() {
   g.addColorStop(0, '#03050d'); g.addColorStop(.55, '#0b1430'); g.addColorStop(.88, '#1a2a55'); g.addColorStop(1, '#243766');
   ctx.fillStyle = g; ctx.fillRect(0, 0, LW, Math.max(0, hy + 1));
   // stars
-  for (const s of stars) {
+  for (let si = 0, sn = LITE ? 120 : stars.length; si < sn; si++) { const s = stars[si];
     toCamDir(Math.sin(s.a) * Math.cos(s.e), Math.sin(s.e), Math.cos(s.a) * Math.cos(s.e), tmp);
     if (tmp[2] < .05) continue;
     const x = HW + F * tmp[0] / tmp[2], y = HH - F * tmp[1] / tmp[2];
@@ -378,7 +379,7 @@ function drawSky() {
   } else moonScreen = null;
   // silhouettes (distant grove)
   const lc = ['#0c1428', '#0a1122', '#070c18'];
-  for (const s of sil) {
+  for (let si = 0; si < sil.length; si += LITE ? 2 : 1) { const s = sil[si];
     toCamDir(Math.sin(s.a), 0, Math.cos(s.a), tmp); if (tmp[2] < .05) continue;
     const x = HW + F * tmp[0] / tmp[2]; if (x < -4 || x > LW + 4) continue;
     const w = Math.max(1, s.w * F / 220);
@@ -396,8 +397,9 @@ function drawSky() {
   const gg = ctx.createLinearGradient(0, hy, 0, LH);
   gg.addColorStop(0, '#141f36'); gg.addColorStop(.12, '#0e1626'); gg.addColorStop(1, '#070a10');
   ctx.fillStyle = gg; ctx.fillRect(0, Math.max(0, hy), LW, LH - hy + 1);
-  for (const d of groundDots) {
-    toCam(d[0], 0, d[1], tmp); if (tmp[2] < .3 || tmp[2] > 60) continue;
+  const gdN = LITE ? 450 : groundDots.length, gdMax = LITE ? 28 : 60;
+  for (let gi = 0; gi < gdN; gi++) { const d = groundDots[gi];
+    toCam(d[0], 0, d[1], tmp); if (tmp[2] < .3 || tmp[2] > gdMax) continue;
     const x = HW + F * tmp[0] / tmp[2]; if (x < 0 || x > LW) continue;
     const y = HH - F * tmp[1] / tmp[2]; if (y > LH) continue;
     const sz = tmp[2] < 6 ? d[3] + (tmp[2] < 3 ? 1 : 0) : 1;
@@ -408,7 +410,7 @@ let moonScreen = null;
 
 // ---------- particles ----------
 let parts = [], slashes = [];
-function addP(p) { if (parts.length < 900) parts.push(p); }
+function addP(p) { if (parts.length < (LITE ? 220 : 900) && (!LITE || Math.random() < .55)) parts.push(p); }
 function burst(x, y, z, power) {
   for (let i = 0; i < 10; i++) addP({ x, y, z, vx: rr(-1, 3), vy: rr(-.5, 2.5), vz: rr(-1, 3), life: rr(.4, .9), t: 0, k: 'chip', c: rnd() < .5 ? '#efe6c2' : '#9fd0a8' });
   for (let i = 0; i < 9; i++) addP({ x, y, z, vx: rr(-5, 5), vy: rr(-2, 4), vz: rr(-2, 6), life: rr(.12, .35), t: 0, k: 'spark', c: rnd() < .4 ? '#ffe680' : '#ffffff' });
@@ -438,7 +440,7 @@ function drawParts() {
   ctx.globalAlpha = 1;
   // fireflies
   ctx.globalCompositeOperation = 'lighter';
-  for (const f of fireflies) {
+  for (let fi = 0; fi < fireflies.length; fi += LITE ? 3 : 1) { const f = fireflies[fi];
     const fx_ = f.x + Math.sin(T * .4 * f.s + f.p) * .8, fy = f.y + Math.sin(T * .7 + f.p * 2) * .3, fz = f.z + Math.cos(T * .3 + f.p) * .8;
     toCam(fx_, fy, fz, tmp); if (tmp[2] < .3 || tmp[2] > 40) continue;
     const x = HW + F * tmp[0] / tmp[2], y = HH - F * tmp[1] / tmp[2];
@@ -767,8 +769,10 @@ function renderScene(withUI) {
   // collect objects
   sortList.length = 0;
   const tanX = HW / F * 1.25 + .1;
-  for (const b of bg) {
-    toCam(b.x, 0, b.z, tmp); if (tmp[2] < -1 || tmp[2] > 62) continue;
+  const bgMax = LITE ? 40 : 62;
+  for (let i = 0; i < bg.length; i += LITE ? 2 : 1) {
+    const b = bg[i];
+    toCam(b.x, 0, b.z, tmp); if (tmp[2] < -1 || tmp[2] > bgMax) continue;
     if (Math.abs(tmp[0]) > (Math.max(tmp[2], 0) + 2) * tanX + 1) continue;
     sortList.push([tmp[2], 0, b]);
   }
@@ -833,7 +837,7 @@ function composite() {
   vctx.restore();
   // fx overlay
   fctx.setTransform(1, 0, 0, 1, 0, 0); fctx.clearRect(0, 0, w, h);
-  if (state === 'chase' && wave.v > 10) {
+  if (!LITE && state === 'chase' && wave.v > 10) {
     const a = clamp((wave.v - 10) / 30, 0, .55);
     fctx.strokeStyle = `rgba(220,235,255,${a * .5})`; fctx.lineWidth = 1.5 * DPR;
     const cx = w * .55, cy = h * .45;
@@ -1003,6 +1007,7 @@ function applyLang() {
   $('#cUnit').textContent = t.unit;
   $('#qiLabel').textContent = t.qi; $('#drawCall').textContent = t.draw;
   $('#bSound').textContent = soundOn ? t.on : t.off;
+  $('#bLite').textContent = LITE ? t.on : t.off;
   $('#langList').innerHTML = Object.keys(LANG_NAMES).map(k => `<button data-l="${k}" class="${k === lang ? 'on' : ''}">${LANG_NAMES[k]}</button>`).join('');
   $('#bestNum').textContent = best;
   updShareLink(); updReadyUI(); fitLogo(); if (typeof preloadFonts === 'function') try { preloadFonts(); } catch (e) {}
@@ -1115,6 +1120,7 @@ $('#bWarnOk').onclick = () => { warned = true; try { localStorage.setItem('iai_w
 $('#bHow').onclick = () => $('#mHow').classList.add('on');
 $('#bSet').onclick = () => $('#mSet').classList.add('on');
 for (const m of document.querySelectorAll('.modal')) m.addEventListener('click', e => { if (e.target === m || e.target.hasAttribute('data-close')) { if (m.id !== 'mWarn') m.classList.remove('on'); } });
+$('#bLite').onclick = () => { LITE = !LITE; try { localStorage.setItem('iai_lite', LITE ? '1' : '0'); } catch (e) {} parts.length = Math.min(parts.length, 200); resize(); applyLang(); };
 $('#bSound').onclick = () => { soundOn = !soundOn; try { localStorage.setItem('iai_snd', soundOn ? '1' : '0'); } catch (e) {} A.setOn(soundOn); applyLang(); };
 $('#langList').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; lang = b.dataset.l; try { localStorage.setItem('iai_lang', lang); } catch (e) {} applyLang(); });
 $('#bRetry').onclick = () => startReady();
@@ -1127,9 +1133,10 @@ document.addEventListener('gesturestart', e => e.preventDefault());
 // ---------- loop ----------
 let last = performance.now();
 function loop(now) {
+  requestAnimationFrame(loop);
+  if (LITE && now - last < 30) return; // 軽量モードは30fps
   const dt = Math.min(.05, (now - last) / 1000); last = now;
   update(dt); render();
-  requestAnimationFrame(loop);
 }
 // debug hook (testing only)
 window.__iai = { fire: p => { qi = 1; qiFullAt = T; fire(p); }, go, get state() { return state; }, get cut() { return cutCount; }, skip: t => { for (let i = 0; i < t * 60; i++) { update(1 / 60); } render(); }, setQi: v => { qi = v; if (v >= 1) qiFullAt = T; }, ogp: async (g = true) => { const b = await makeShareImage(g); return await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); }); } };
