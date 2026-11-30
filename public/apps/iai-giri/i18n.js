@@ -12,7 +12,7 @@ const I18N = {
     motionOff: 'モーションセンサーが使えないため、指モードで遊べます',
     flatHint: "スマホを立てて、刀のように手に持って構える", flatSwing: "床に置いたままでは斬れない。手に持って振り抜け", weakSwing: "手首だけでは斬れない。腕ごと大きく振り抜け",
     shareText: (n, r, t) => `居合斬りで竹を${n}本斬った！\nランク${r}「${t}」\n#居合斬り`,
-    titles: ['素振り見習い', '竹取りの翁', '竹林の門下生', '一刀の剣士', '月下の剣豪', '竹林無双', '剣聖', '月をも断つ者'],
+    titles: ['素振り見習い', '竹取りの翁', '竹林の門下生', '一刀の剣士', '月下の剣豪', '竹林無双', '剣聖', '月をも断つ者', "月下無限斬", "天地を断つ者"],
     cuts: n => `${n}本`
   },
   en: {
@@ -27,7 +27,7 @@ const I18N = {
     motionOff: 'Motion sensors are unavailable. Swipe mode is on.',
     flatHint: "Stand your phone up and hold it in your hand like a sword", flatSwing: "It won't cut on the floor. Hold it and swing", weakSwing: "A flick of the wrist won't cut. Swing with your whole arm",
     shareText: (n, r, t) => `I cut ${n} bamboo in one draw!\nRank ${r} "${t}"\n#居合斬り #IAIGIRI`,
-    titles: ['Practice Swinger', 'Old Bamboo Cutter', 'Grove Apprentice', 'One-Stroke Swordsman', 'Moonlit Master', 'Peerless of the Grove', 'Grandmaster of the Blade', 'Cleaver of the Moon'],
+    titles: ['Practice Swinger', 'Old Bamboo Cutter', 'Grove Apprentice', 'One-Stroke Swordsman', 'Moonlit Master', 'Peerless of the Grove', 'Grandmaster of the Blade', 'Cleaver of the Moon', "Endless Moonlit Blade", "Cleaver of Heaven and Earth"],
     cuts: n => `${n} CUTS`
   },
   'zh-Hans': {
@@ -42,7 +42,7 @@ const I18N = {
     motionOff: '无法使用动作传感器，已切换为手指模式',
     flatHint: "把手机竖起来，像握刀一样拿在手上", flatSwing: "放在地上是斩不了的。请拿在手上挥动", weakSwing: "只动手腕斩不了。请整个手臂用力挥出",
     shareText: (n, r, t) => `我用居合斩斩断了${n}根竹子！\n等级${r}「${t}」\n#居合斬り`,
-    titles: ['挥空见习生', '伐竹老翁', '竹林门生', '一刀剑士', '月下剑豪', '竹林无双', '剑道宗师', '斩月之人'],
+    titles: ['挥空见习生', '伐竹老翁', '竹林门生', '一刀剑士', '月下剑豪', '竹林无双', '剑道宗师', '斩月之人', "月下无限斩", "断天裂地之人"],
     cuts: n => `${n}根`
   },
   'zh-Hant': {
@@ -57,7 +57,7 @@ const I18N = {
     motionOff: '無法使用動作感測器，已切換為手指模式',
     flatHint: "把手機豎起來，像握刀一樣拿在手上", flatSwing: "放在地上是斬不了的。請拿在手上揮動", weakSwing: "只動手腕斬不了。請整個手臂用力揮出",
     shareText: (n, r, t) => `我用居合斬斬斷了${n}根竹子！\n等級${r}「${t}」\n#居合斬り`,
-    titles: ['揮空見習生', '伐竹老翁', '竹林門生', '一刀劍士', '月下劍豪', '竹林無雙', '劍道宗師', '斬月之人'],
+    titles: ['揮空見習生', '伐竹老翁', '竹林門生', '一刀劍士', '月下劍豪', '竹林無雙', '劍道宗師', '斬月之人', "月下無限斬", "斷天裂地之人"],
     cuts: n => `${n}根`
   },
   ko: {
@@ -72,7 +72,7 @@ const I18N = {
     motionOff: '모션 센서를 사용할 수 없어 손가락 모드로 플레이합니다',
     flatHint: "휴대폰을 세워 칼처럼 손에 쥐세요", flatSwing: "바닥에 둔 채로는 벨 수 없어요. 손에 쥐고 휘두르세요", weakSwing: "손목만으로는 벨 수 없어요. 팔 전체로 크게 휘두르세요",
     shareText: (n, r, t) => `이아이기리로 대나무 ${n}그루를 베었다!\n랭크 ${r} 「${t}」\n#居合斬り`,
-    titles: ['헛스윙 수련생', '대나무 베는 노인', '죽림의 문하생', '일도의 검사', '월하의 검호', '죽림무쌍', '검의 대가', '달마저 베는 자'],
+    titles: ['헛스윙 수련생', '대나무 베는 노인', '죽림의 문하생', '일도의 검사', '월하의 검호', '죽림무쌍', '검의 대가', '달마저 베는 자', "월하무한참", "천지를 가르는 자"],
     cuts: n => `${n}그루`
   },
   fr: {
@@ -87,7 +87,7 @@ const I18N = {
     motionOff: 'Capteurs de mouvement indisponibles. Mode tactile activé.',
     flatHint: "Redressez le téléphone et tenez-le en main comme un sabre", flatSwing: "Posé au sol, il ne tranche pas. Prenez-le en main", weakSwing: "Un coup de poignet ne suffit pas. Frappez avec tout le bras",
     shareText: (n, r, t) => `J'ai tranché ${n} bambous d'un seul coup !\nRang ${r} « ${t} »\n#居合斬り #IAIGIRI`,
-    titles: ['Apprenti du vent', 'Vieux coupeur de bambou', 'Disciple du bosquet', "Sabreur d'un trait", 'Maître au clair de lune', 'Sans égal du bosquet', 'Grand maître de la lame', 'Celui qui tranche la lune'],
+    titles: ['Apprenti du vent', 'Vieux coupeur de bambou', 'Disciple du bosquet', "Sabreur d'un trait", 'Maître au clair de lune', 'Sans égal du bosquet', 'Grand maître de la lame', 'Celui qui tranche la lune', "Lame infinie au clair de lune", "Celui qui tranche ciel et terre"],
     cuts: n => `${n} COUPES`
   },
   de: {
@@ -102,7 +102,7 @@ const I18N = {
     motionOff: 'Bewegungssensoren nicht verfügbar. Wischmodus aktiv.',
     flatHint: "Stell dein Handy auf und halte es wie ein Schwert in der Hand", flatSwing: "Auf dem Boden schneidet es nicht. Nimm es in die Hand", weakSwing: "Nur aus dem Handgelenk geht es nicht. Schwing mit dem ganzen Arm",
     shareText: (n, r, t) => `Ich habe ${n} Bambusrohre mit einem Hieb geschnitten!\nRang ${r} „${t}“\n#居合斬り #IAIGIRI`,
-    titles: ['Luftschlag-Lehrling', 'Alter Bambusschneider', 'Schüler des Hains', 'Schwertkämpfer des einen Hiebs', 'Meister im Mondlicht', 'Unbesiegt im Hain', 'Großmeister der Klinge', 'Der den Mond zerteilt'],
+    titles: ['Luftschlag-Lehrling', 'Alter Bambusschneider', 'Schüler des Hains', 'Schwertkämpfer des einen Hiebs', 'Meister im Mondlicht', 'Unbesiegt im Hain', 'Großmeister der Klinge', 'Der den Mond zerteilt', "Endlose Klinge im Mondlicht", "Der Himmel und Erde zerteilt"],
     cuts: n => `${n} SCHNITTE`
   },
   ru: {
@@ -117,7 +117,7 @@ const I18N = {
     motionOff: 'Датчики движения недоступны. Включён режим касания.',
     flatHint: "Поставьте телефон вертикально и держите его в руке как меч", flatSwing: "На полу он не рубит. Возьмите его в руку", weakSwing: "Одним запястьем не срубить. Взмахните всей рукой",
     shareText: (n, r, t) => `Я срубил ${n} стеблей бамбука одним ударом!\nРанг ${r} «${t}»\n#居合斬り #IAIGIRI`,
-    titles: ['Ученик взмаха', 'Старый резчик бамбука', 'Ученик рощи', 'Мечник одного удара', 'Мастер под луной', 'Непревзойдённый в роще', 'Великий мастер клинка', 'Рассекающий луну'],
+    titles: ['Ученик взмаха', 'Старый резчик бамбука', 'Ученик рощи', 'Мечник одного удара', 'Мастер под луной', 'Непревзойдённый в роще', 'Великий мастер клинка', 'Рассекающий луну', "Бесконечный клинок под луной", "Рассекающий небо и землю"],
     cuts: n => `${n} СТЕБЛЕЙ`
   },
   it: {
@@ -132,7 +132,7 @@ const I18N = {
     motionOff: 'Sensori di movimento non disponibili. Modalità tocco attiva.',
     flatHint: "Tieni il telefono in verticale, in mano come una spada", flatSwing: "Appoggiato a terra non taglia. Prendilo in mano", weakSwing: "Un colpo di polso non basta. Fendi con tutto il braccio",
     shareText: (n, r, t) => `Ho tagliato ${n} bambù con un solo colpo!\nGrado ${r} «${t}»\n#居合斬り #IAIGIRI`,
-    titles: ['Apprendista del vento', 'Vecchio tagliatore di bambù', 'Discepolo del boschetto', 'Spadaccino del colpo unico', 'Maestro al chiaro di luna', 'Imbattibile del boschetto', 'Gran maestro della lama', 'Colui che fende la luna'],
+    titles: ['Apprendista del vento', 'Vecchio tagliatore di bambù', 'Discepolo del boschetto', 'Spadaccino del colpo unico', 'Maestro al chiaro di luna', 'Imbattibile del boschetto', 'Gran maestro della lama', 'Colui che fende la luna', "Lama infinita al chiaro di luna", "Colui che fende cielo e terra"],
     cuts: n => `${n} TAGLI`
   }
 };

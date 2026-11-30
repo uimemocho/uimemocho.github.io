@@ -7,7 +7,8 @@ const fx = $('#fx'), fctx = fx.getContext('2d');
 const low = document.createElement('canvas'), ctx = low.getContext('2d');
 const app = $('#app');
 const URL_GAME = 'https://uimemocho.github.io/apps/iai-giri/';
-const MAX_BAMBOO = 120;
+const MAX_BAMBOO = 150; // 竹の本数（難易度は従来の120本基準のまま）
+const BASE_BAMBOO = 120;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const lerp = (a, b, t) => a + (b - a) * t;
 const ease = t => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
@@ -176,20 +177,20 @@ function buildWorld() {
   row = []; bg = []; props = []; groundDots = []; stars = []; sil = [];
   let z = 3;
   for (let i = 0; i < MAX_BAMBOO; i++) { row.push(genBamboo(rr(-.32, .32), z, true)); z += rr(1.05, 1.3); }
-  for (let i = 0; i < 520; i++) {
+  for (let i = 0; i < 640; i++) {
     const side = rnd() < .5 ? -1 : 1;
     const x = side < 0 ? -rr(4.7, 16) : rr(1.7, 16);
-    const zz = rr(-14, 175);
+    const zz = rr(-14, 215);
     if (zz < -1 && x > -7 && x < 2.2) continue;
     bg.push(genBamboo(x, zz, false));
   }
   // props: stone lanterns + rocks (sprite stacks)
   props.push({ x: -4.6, z: 12, kind: 'lantern', yaw: .1, sc: 1 });
   props.push({ x: 1.4, z: 9.6, kind: 'lantern', yaw: -.2, sc: 1 });
-  for (let zz = 28; zz < 160; zz += rr(22, 30)) props.push({ x: rr(1.4, 1.7), z: zz, kind: 'lantern', yaw: rr(-.4, .4), sc: 1 });
-  for (let i = 0; i < 26; i++) props.push({ x: rnd() < .6 ? rr(.9, 3.2) : -rr(4.4, 6.5), z: rr(-2, 160), kind: 'rock', v: rnd() * 3 | 0, yaw: rr(0, 6.28), sc: rr(.5, 1.1) });
-  for (let i = 0; i < 1300; i++) {
-    const zz = rr(-10, 170), x = rr(-9, 9) * (rnd() < .6 ? .45 : 1);
+  for (let zz = 28; zz < 200; zz += rr(22, 30)) props.push({ x: rr(1.4, 1.7), z: zz, kind: 'lantern', yaw: rr(-.4, .4), sc: 1 });
+  for (let i = 0; i < 26; i++) props.push({ x: rnd() < .6 ? rr(.9, 3.2) : -rr(4.4, 6.5), z: rr(-2, 200), kind: 'rock', v: rnd() * 3 | 0, yaw: rr(0, 6.28), sc: rr(.5, 1.1) });
+  for (let i = 0; i < 1600; i++) {
+    const zz = rr(-10, 210), x = rr(-9, 9) * (rnd() < .6 ? .45 : 1);
     const c = ['#1b2a1d', '#243322', '#2f3a24', '#3a3a26', '#1a2433', '#2a2f3c'][rnd() * 6 | 0];
     groundDots.push([x, zz, c, rnd() < .15 ? 2 : 1]);
   }
@@ -558,9 +559,9 @@ let camS = { px: 0, py: 1.5, pz: -1, tx: 0, ty: 1, tz: 5, fov: 1.05, roll: 0 };
 let best = 0; try { best = +localStorage.getItem('iai_best') || 0; } catch (e) {}
 let lang = detectLang(), soundOn = true; try { soundOn = localStorage.getItem('iai_snd') !== '0'; } catch (e) {}
 let inputMode = 'motion';
-const RANKS = ['E', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS'];
-const RANK_TH = [0, 5, 12, 22, 36, 55, 78, 100];
-const rankOf = n => { let r = 0; for (let i = 0; i < RANK_TH.length; i++) if (n >= RANK_TH[i]) r = i; return r; };
+const RANKS = ['E', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS', 'EX', 'GOD'];
+const RANK_TH = [0, 5, 12, 22, 36, 55, 78, 100, 121];
+const rankOf = (n, perf) => { if (n >= MAX_BAMBOO && perf) return 9; let r = 0; for (let i = 0; i < RANK_TH.length; i++) if (n >= RANK_TH[i]) r = i; return r; };
 
 function resetWorld() {
   for (const b of row) { b.cut = false; b.piece = null; b.shake = 0; }
@@ -569,6 +570,7 @@ function resetWorld() {
 function setScreen(id) { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); }
 function go(s) {
   state = s; stT = 0;
+  if (s !== 'result') confetti = [];
   if (s === 'title') { setScreen('sTitle'); app.classList.remove('cine'); resetWorld(); }
   if (s === 'ready') { setScreen('sReady'); qi = 0; qiFullT = 0; qiFullAt = 0; kataIn = 0; resetWorld(); capture = null; updReadyUI(); app.classList.remove('cine'); }
   if (s === 'slash') { setScreen(''); }
@@ -583,7 +585,9 @@ function fire(p) {
   const glow = qi >= 1 && (T - qiFullAt) < 1.5;
   perfect = glow;
   const mult = qi < 1 ? .55 + .4 * qi : glow ? 1.18 : .96;
-  N = clamp(Math.round(MAX_BAMBOO * Math.pow(power, 1.15) * mult), 1, MAX_BAMBOO);
+  // 120本までは従来と同じ計算。120を超える分（全力＋一閃のときだけ届く）を残り30本に割り当てる
+  const base = BASE_BAMBOO * Math.pow(power, 1.15) * mult, top = BASE_BAMBOO * 1.18;
+  N = clamp(Math.round(base <= BASE_BAMBOO ? base : BASE_BAMBOO + (base - BASE_BAMBOO) / (top - BASE_BAMBOO) * (MAX_BAMBOO - BASE_BAMBOO)), 1, MAX_BAMBOO);
   go('slash');
   hitstop = .09; flash = 1; shake = 1; split = 1; splitAng = rr(-.55, -.3);
   A.sheath(); A.whoosh(power); vib([30, 20, 60]);
@@ -607,7 +611,7 @@ function cutBamboo(b, idx) {
   A.cut(idx);
   cutCount++;
   const n = $('#cNum'); n.textContent = cutCount; n.classList.remove('bump'); void n.offsetWidth; n.classList.add('bump');
-  const ms = { 10: ['疾風', 10], 25: ['迅雷', 25], 50: ['烈火', 50], 75: ['無双', 75], 100: ['神速', 100], 120: ['全斬', 120] }[cutCount];
+  const ms = { 10: ['疾風', 10], 25: ['迅雷', 25], 50: ['烈火', 50], 75: ['無双', 75], 100: ['神速', 100], 120: ['超越', 120], 140: ['天元', 140] }[cutCount];
   if (ms && cutCount < N) { cutin(ms[0], ms[1] + ' CUTS'); A.taiko(.8); hitstop = .05; shake = .7; flash = .35; vib(25); }
   else if (cutCount % 5 === 0) vib(8);
   shake = Math.max(shake, .25);
@@ -855,6 +859,7 @@ function composite() {
     fctx.restore();
   }
   if (flash > 0) { fctx.fillStyle = `rgba(235,245,255,${flash * .85})`; fctx.fillRect(0, 0, w, h); }
+  if (state === 'result' && confetti.length) drawConfetti(fctx, w, h);
   if (state === 'ready' && qi >= 1) {
     const a = .12 + .08 * Math.sin(T * 10);
     const g = fctx.createRadialGradient(w / 2, h / 2, h * .2, w / 2, h / 2, h * .75);
@@ -991,7 +996,7 @@ const A = (() => {
     nick() { [2300, 3460].forEach((f, i) => tone('sine', f, f, .7, .08 / (i + 1))); noise(.08, 'highpass', 5000, 6000, 1, .3); },
     taiko(g = 1) { tone('sine', 110, 46, .55, .6 * g); noise(.15, 'lowpass', 1200, 200, .8, .45 * g); },
     final() { tone('sine', 70, 30, 1.4, .5); noise(1.2, 'bandpass', 5000, 900, 2, .2); [1318, 1975, 2637].forEach((f, i) => tone('sine', f, f, 2.2, .05 / (i + 1), .1)); },
-    result(r) { this.taiko(1); setTimeout(() => this.taiko(.8), 180); if (r >= 5) [1046, 1568, 2093, 3136].forEach((f, i) => tone('sine', f, f, 2.4, .05, .35 + i * .07)); }
+    result(r) { this.taiko(1); setTimeout(() => this.taiko(.8), 180); if (r >= 9) [784, 1046, 1318, 1568, 2093, 2637, 3136].forEach((f, i) => tone('triangle', f, f, 2.8, .05, .5 + i * .09)); if (r >= 5) [1046, 1568, 2093, 3136].forEach((f, i) => tone('sine', f, f, 2.4, .05, .35 + i * .07)); }
   };
 })();
 function vib(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} }
@@ -1029,18 +1034,44 @@ let cutinTO = 0;
 function cutin(main, sub) { const c = $('#cutin'); c.innerHTML = main + (sub ? `<small>${sub}</small>` : ''); c.classList.remove('go'); void c.offsetWidth; c.classList.add('go'); clearTimeout(cutinTO); cutinTO = setTimeout(() => c.classList.remove('go'), 950); }
 let toastTO = 0;
 function toast(s) { const t = $('#toast'); t.textContent = s; t.classList.add('on'); clearTimeout(toastTO); toastTO = setTimeout(() => t.classList.remove('on'), 3200); }
+let confetti = [], confLast = 0;
+const CONF_COL = ['#ffd60a', '#ff5d8f', '#5ad1ff', '#7dff9a', '#c79bff', '#ffffff', '#ff9f43'];
+function makeConfetti(n) {
+  const a = [];
+  for (let i = 0; i < n; i++) a.push({ x: Math.random(), y: -Math.random() * 1.2, vx: (Math.random() - .5) * .08, vy: .12 + Math.random() * .16, r: Math.random() * 6.28, vr: (Math.random() - .5) * 8, f: Math.random() * 6.28, vf: 4 + Math.random() * 6, c: CONF_COL[i % CONF_COL.length], s: .6 + Math.random() * .7 });
+  confLast = performance.now(); return a;
+}
+function drawConfetti(g, w, h, arr = confetti) {
+  const now = performance.now(), dt = Math.min(.05, (now - confLast) / 1000); confLast = now;
+  const u = Math.min(w, h) / 100;
+  for (const p of arr) {
+    p.x += (p.vx + Math.sin(p.f * .5) * .03) * dt; p.y += p.vy * dt; p.r += p.vr * dt; p.f += p.vf * dt;
+    if (p.y > 1.05) { p.y = -.05; p.x = Math.random(); }
+    const sx = Math.cos(p.f);
+    g.setTransform(Math.cos(p.r) * sx, Math.sin(p.r) * sx, -Math.sin(p.r), Math.cos(p.r), p.x * w, p.y * h);
+    g.fillStyle = p.c; g.globalAlpha = .9;
+    g.fillRect(-1.1 * u * p.s, -.6 * u * p.s, 2.2 * u * p.s, 1.2 * u * p.s);
+  }
+  g.globalAlpha = 1; g.setTransform(1, 0, 0, 1, 0, 0);
+}
+function rainbowGrad(x, x0, w, strong) {
+  const g = x.createLinearGradient(x0, 0, x0 + w, 0);
+  const cs = strong ? ['#ff2d55', '#ff9500', '#ffe600', '#34ff6a', '#00c8ff', '#7a5cff', '#ff2dd4'] : ['#ffc8d8', '#ffe7b8', '#fff7c2', '#ccf7d6', '#c4ecff', '#dccfff', '#ffd0ef'];
+  cs.forEach((c, i) => g.addColorStop(i / (cs.length - 1), c)); return g;
+}
 let lastResult = null;
 function showResult() {
-  const r = rankOf(cutCount); const t = L();
+  const r = rankOf(cutCount, perfect); const t = L();
   const nb = cutCount > best;
   if (nb) { best = cutCount; try { localStorage.setItem('iai_best', best); } catch (e) {} }
   lastResult = { n: cutCount, r, perfect };
-  $('#rRank').textContent = RANKS[r]; $('#rRank').classList.remove('pop'); void $('#rRank').offsetWidth; $('#rRank').classList.add('pop');
+  $('#rRank').textContent = RANKS[r]; $('#rRank').classList.toggle('ex', r === 8); $('#rRank').classList.toggle('god', r === 9); $('#rRank').classList.remove('pop'); void $('#rRank').offsetWidth; $('#rRank').classList.add('pop');
   $('#rTitle').textContent = t.titles[r];
   $('#rNum').textContent = cutCount;
   const rb = $('#rBest'); rb.textContent = nb ? t.newBest : `${t.best} ${best}`; rb.classList.toggle('nb', nb);
   $('#bestNum').textContent = best;
   setScreen('sResult');
+  confetti = r === 9 ? makeConfetti(170) : [];
   A.result(r);
   updShareLink();
   shareImg = null; makeShareImage().then(b => shareImg = b);
@@ -1057,6 +1088,7 @@ async function makeShareImage(generic) {
   let g = x.createLinearGradient(0, 0, 1200, 0); g.addColorStop(0, 'rgba(14,26,43,.85)'); g.addColorStop(.5, 'rgba(14,26,43,.4)'); g.addColorStop(1, 'rgba(14,26,43,0)');
   x.fillStyle = g; x.fillRect(0, 0, 1200, 630);
   const t = generic ? I18N.ja : L(), r = lastResult;
+  if (!generic && r && r.r === 9) { const cf = makeConfetti(120); cf.forEach(p => p.y = Math.random()); confLast = performance.now() - 16; drawConfetti(x, 1200, 630, cf); x.setTransform(1, 0, 0, 1, 0, 0); }
   x.save(); x.transform(1, 0, -0.12, 1, 0, 0);
   x.textBaseline = 'alphabetic'; x.shadowColor = '#0e1a2b'; x.shadowBlur = 24;
   x.font = '400 92px "Dela Gothic One"'; const wa = x.measureText(t.name[0]).width;
@@ -1065,8 +1097,8 @@ async function makeShareImage(generic) {
   if (generic) { x.shadowBlur = 20; x.font = '900 40px "Zen Kaku Gothic New",sans-serif'; x.fillStyle = '#fff'; x.fillText('スマホを振り抜け。', 104, 330); x.fillText('一太刀で、竹を何本斬れるか。', 104, 390); x.restore(); x.font = '500 20px Oswald'; x.fillStyle = 'rgba(214,223,236,.85)'; x.textAlign = 'right'; x.fillText('uimemocho.github.io/apps/iai-giri', 1170, 606); x.fillStyle = '#ffd60a'; x.fillRect(0, 622, 1200, 8); return new Promise(res => c.toBlob(b => res(b), 'image/png')); }
   x.shadowBlur = 24; x.font = '700 190px Oswald'; x.fillStyle = '#fff'; const nTxt = String(r.n); x.fillText(nTxt, 120, 408);
   const nw = x.measureText(nTxt).width; x.font = '400 46px "Dela Gothic One"'; x.fillStyle = '#ffd60a'; x.fillText(t.unit, 132 + nw, 404);
-  x.font = '700 120px Oswald'; x.fillStyle = '#ffd60a'; x.fillText(RANKS[r.r], 150, 548);
-  const rw = x.measureText(RANKS[r.r]).width;
+  x.font = '700 120px Oswald'; const rw = x.measureText(RANKS[r.r]).width;
+  x.fillStyle = r.r >= 8 ? rainbowGrad(x, 150, rw, r.r === 9) : '#ffd60a'; if (r.r === 9) { x.shadowColor = 'rgba(255,255,255,.8)'; x.shadowBlur = 30; } x.fillText(RANKS[r.r], 150, 548); x.shadowColor = '#0e1a2b'; x.shadowBlur = 24;
   x.font = '900 40px "Zen Kaku Gothic New","Dela Gothic One",sans-serif'; x.fillStyle = '#fff';
   let tt = t.titles[r.r]; let fs = 40; while (x.measureText(tt).width > 1200 - 210 - rw - 80 && fs > 18) { fs -= 2; x.font = `900 ${fs}px "Zen Kaku Gothic New","Dela Gothic One",sans-serif`; }
   x.fillText(tt, 180 + rw, 530);
