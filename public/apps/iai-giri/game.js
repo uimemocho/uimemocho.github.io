@@ -383,7 +383,7 @@ function drawSky() {
   for (let si = 0; si < sil.length; si += LITE ? 2 : 1) { const s = sil[si];
     toCamDir(Math.sin(s.a), 0, Math.cos(s.a), tmp); if (tmp[2] < .05) continue;
     const x = HW + F * tmp[0] / tmp[2]; if (x < -6 || x > LW + 6) continue;
-    const hgt = F * (.07 + s.l * .07 + s.hy * (.08 + s.l * .06));
+    const hgt = F * (.025 + s.l * .012 + s.hy * (.025 + s.l * .01)); // 100m先の竹（約9m）≒0.09rad 以下
     const top = hy - hgt, w = s.l === 2 && s.w > 1.6 ? 2 : 1;
     const sw = Math.sin(T * .6 + s.a * 7) * .4;
     ctx.fillStyle = lc[s.l];
@@ -396,11 +396,11 @@ function drawSky() {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     // 葉先（小さな房）
     ctx.fillStyle = lc[s.l];
-    const tx = (x + s.lean * (top - hy) * -1 + sw) | 0, ty = top | 0, k = 1 + s.l;
+    const tx = (x + s.lean * (top - hy) * -1 + sw) | 0, ty = top | 0, k = s.l > 1 ? 1 : 0;
     ctx.fillRect(tx - k - 1, ty + 1, k * 2 + 3, 1);
     ctx.fillRect(tx - k, ty, k * 2 + 1, 1);
     ctx.fillRect(tx - k * 2 - 1, ty + 2, k + 1, 1); ctx.fillRect(tx + k + 1, ty + 2, k + 1, 1);
-    if (s.l > 0) { ctx.fillRect(tx - k * 2 - 2, ty + 3, 2, 1); ctx.fillRect(tx + k * 2 + 1, ty + 3, 2, 1); }
+    
   }
   // mist band
   const mg = ctx.createLinearGradient(0, hy - F * .25, 0, hy + F * .05);
