@@ -378,17 +378,29 @@ function drawSky() {
     ctx.drawImage(MOON, Math.round(x - ms / 2), Math.round(y - ms / 2), ms, ms);
     moonScreen = [x, y, ms];
   } else moonScreen = null;
-  // silhouettes (distant grove)
-  const lc = ['#0c1428', '#0a1122', '#070c18'];
+  // silhouettes (distant grove) — 遠景の竹林。手前の竹と同じ縦横比・節・葉先に合わせ、霧で空色に溶かす
+  const lc = ['#1b2a52', '#152346', '#111d3b'], lk = ['#22335e', '#1b2c55', '#172748'];
   for (let si = 0; si < sil.length; si += LITE ? 2 : 1) { const s = sil[si];
     toCamDir(Math.sin(s.a), 0, Math.cos(s.a), tmp); if (tmp[2] < .05) continue;
-    const x = HW + F * tmp[0] / tmp[2]; if (x < -4 || x > LW + 4) continue;
-    const w = Math.max(1, s.w * F / 220);
+    const x = HW + F * tmp[0] / tmp[2]; if (x < -6 || x > LW + 6) continue;
+    const hgt = F * (.07 + s.l * .07 + s.hy * (.08 + s.l * .06));
+    const top = hy - hgt, w = s.l === 2 && s.w > 1.6 ? 2 : 1;
+    const sw = Math.sin(T * .6 + s.a * 7) * .4;
     ctx.fillStyle = lc[s.l];
-    const top = hy - F * (.35 + s.hy * .9) * (1 + s.l * .25);
     ctx.setTransform(1, 0, s.lean, 1, 0, 0);
-    ctx.fillRect(x - s.lean * hy, top, w, hy - top + 3);
+    const bx = x - s.lean * hy;
+    ctx.fillRect(bx | 0, top | 0, w, hgt + 3);
+    // 節
+    ctx.fillStyle = lk[s.l];
+    for (let ny = hy - hgt * .12; ny > top + 2; ny -= Math.max(3, hgt * .11)) ctx.fillRect((bx | 0) - (w > 1 ? 0 : 0), ny | 0, w + 1, 1);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    // 葉先（小さな房）
+    ctx.fillStyle = lc[s.l];
+    const tx = (x + s.lean * (top - hy) * -1 + sw) | 0, ty = top | 0, k = 1 + s.l;
+    ctx.fillRect(tx - k - 1, ty + 1, k * 2 + 3, 1);
+    ctx.fillRect(tx - k, ty, k * 2 + 1, 1);
+    ctx.fillRect(tx - k * 2 - 1, ty + 2, k + 1, 1); ctx.fillRect(tx + k + 1, ty + 2, k + 1, 1);
+    if (s.l > 0) { ctx.fillRect(tx - k * 2 - 2, ty + 3, 2, 1); ctx.fillRect(tx + k * 2 + 1, ty + 3, 2, 1); }
   }
   // mist band
   const mg = ctx.createLinearGradient(0, hy - F * .25, 0, hy + F * .05);
