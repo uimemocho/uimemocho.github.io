@@ -1217,7 +1217,7 @@ function loop(now) {
   update(dt); render();
 }
 // debug hook (testing only)
-window.__iai = { fire: p => { qi = 1; qiFullAt = T; fire(p); }, go, get state() { return state; }, get cut() { return cutCount; }, skip: t => { for (let i = 0; i < t * 60; i++) { update(1 / 60); } render(); }, setQi: v => { qi = v; if (v >= 1) qiFullAt = T; }, ogp: async (g = true) => { const b = await makeShareImage(g); return await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); }); } };
+window.__iai = { fire: p => { qi = 1; qiFullAt = T; fire(p); }, swing: p => fire(p), go, get state() { return state; }, get cut() { return cutCount; }, skip: t => { for (let i = 0; i < t * 60; i++) { update(1 / 60); } render(); }, setQi: v => { qi = v; if (v >= 1) qiFullAt = T; }, ogp: async (g = true) => { const b = await makeShareImage(g); return await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); }); } };
 
 // ---------- debug (artifact only: window.IAI_DEBUG) ----------
 if (window.IAI_DEBUG) {
