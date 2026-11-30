@@ -7,7 +7,9 @@ const fx = $('#fx'), fctx = fx.getContext('2d');
 const low = document.createElement('canvas'), ctx = low.getContext('2d');
 const app = $('#app');
 const URL_GAME = 'https://uimemocho.github.io/apps/iai-giri/';
-const MAX_BAMBOO = 150; // 竹の本数（難易度は従来の120本基準のまま）
+const MAX_BAMBOO = 200; // 竹の本数（難易度は従来の120本基準のまま）
+const GOD_BAMBOO = 150; // ここまでは強さ＋一閃、ここから先は抜刀の早さ
+const PERFECT_WIN = 1.5; // 一閃の受付時間（秒）
 const BASE_BAMBOO = 120;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -177,20 +179,20 @@ function buildWorld() {
   row = []; bg = []; props = []; groundDots = []; stars = []; sil = [];
   let z = 3;
   for (let i = 0; i < MAX_BAMBOO; i++) { row.push(genBamboo(rr(-.32, .32), z, true)); z += rr(1.05, 1.3); }
-  for (let i = 0; i < 640; i++) {
+  for (let i = 0; i < 840; i++) {
     const side = rnd() < .5 ? -1 : 1;
     const x = side < 0 ? -rr(4.7, 16) : rr(1.7, 16);
-    const zz = rr(-14, 215);
+    const zz = rr(-14, 285);
     if (zz < -1 && x > -7 && x < 2.2) continue;
     bg.push(genBamboo(x, zz, false));
   }
   // props: stone lanterns + rocks (sprite stacks)
   props.push({ x: -4.6, z: 12, kind: 'lantern', yaw: .1, sc: 1 });
   props.push({ x: 1.4, z: 9.6, kind: 'lantern', yaw: -.2, sc: 1 });
-  for (let zz = 28; zz < 200; zz += rr(22, 30)) props.push({ x: rr(1.4, 1.7), z: zz, kind: 'lantern', yaw: rr(-.4, .4), sc: 1 });
-  for (let i = 0; i < 26; i++) props.push({ x: rnd() < .6 ? rr(.9, 3.2) : -rr(4.4, 6.5), z: rr(-2, 200), kind: 'rock', v: rnd() * 3 | 0, yaw: rr(0, 6.28), sc: rr(.5, 1.1) });
-  for (let i = 0; i < 1600; i++) {
-    const zz = rr(-10, 210), x = rr(-9, 9) * (rnd() < .6 ? .45 : 1);
+  for (let zz = 28; zz < 265; zz += rr(22, 30)) props.push({ x: rr(1.4, 1.7), z: zz, kind: 'lantern', yaw: rr(-.4, .4), sc: 1 });
+  for (let i = 0; i < 26; i++) props.push({ x: rnd() < .6 ? rr(.9, 3.2) : -rr(4.4, 6.5), z: rr(-2, 265), kind: 'rock', v: rnd() * 3 | 0, yaw: rr(0, 6.28), sc: rr(.5, 1.1) });
+  for (let i = 0; i < 2100; i++) {
+    const zz = rr(-10, 280), x = rr(-9, 9) * (rnd() < .6 ? .45 : 1);
     const c = ['#1b2a1d', '#243322', '#2f3a24', '#3a3a26', '#1a2433', '#2a2f3c'][rnd() * 6 | 0];
     groundDots.push([x, zz, c, rnd() < .15 ? 2 : 1]);
   }
@@ -537,7 +539,7 @@ function drawKatana(t, mode) {
     ctx.fillStyle = '#5a1420'; ctx.fillRect(bx + 18 * u, -sw / 2 - 1, 5 * u, sw + 2); // kurikata + sageo
     ctx.fillStyle = '#8a2a36'; ctx.fillRect(bx + 18 * u, sw / 2, 2 * u, 14 * u);
     // glint when qi full
-    if (qiFullT > 0) { const gx = bx + ((T * 120 * u) % (sl * 1.6)); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,230,140,.7)'; ctx.fillRect(gx, -sw / 2, 4 * u, 1); ctx.globalCompositeOperation = 'source-over'; }
+    if (qiFullT > 0 && inWin()) { const gx = bx + ((T * 120 * u) % (sl * 1.6)); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,230,140,.7)'; ctx.fillRect(gx, -sw / 2, 4 * u, 1); ctx.globalCompositeOperation = 'source-over'; }
   } else {
     // blade
     const bl = 150 * u;
@@ -571,9 +573,9 @@ let camS = { px: 0, py: 1.5, pz: -1, tx: 0, ty: 1, tz: 5, fov: 1.05, roll: 0 };
 let best = 0; try { best = +localStorage.getItem('iai_best') || 0; } catch (e) {}
 let lang = detectLang(), soundOn = true; try { soundOn = localStorage.getItem('iai_snd') !== '0'; } catch (e) {}
 let inputMode = 'motion';
-const RANKS = ['E', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS', 'EX', 'GOD'];
+const RANKS = ['E', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS', 'EX', 'GOD', '零'];
 const RANK_TH = [0, 5, 12, 22, 36, 55, 78, 100, 121];
-const rankOf = (n, perf) => { if (n >= MAX_BAMBOO && perf) return 9; let r = 0; for (let i = 0; i < RANK_TH.length; i++) if (n >= RANK_TH[i]) r = i; return r; };
+const rankOf = (n, perf) => { if (n >= MAX_BAMBOO && perf) return 10; if (n >= GOD_BAMBOO && perf) return 9; let r = 0; for (let i = 0; i < RANK_TH.length; i++) if (n >= RANK_TH[i]) r = i; return r; };
 
 function resetWorld() {
   for (const b of row) { b.cut = false; b.piece = null; b.shake = 0; }
@@ -584,7 +586,7 @@ function go(s) {
   state = s; stT = 0;
   if (s !== 'result') confetti = [];
   if (s === 'title') { setScreen('sTitle'); app.classList.remove('cine'); resetWorld(); }
-  if (s === 'ready') { setScreen('sReady'); qi = 0; qiFullT = 0; qiFullAt = 0; kataIn = 0; resetWorld(); capture = null; updReadyUI(); app.classList.remove('cine'); }
+  if (s === 'ready') { setScreen('sReady'); swingT = null; scatterT = -9; qi = 0; qiFullT = 0; qiFullAt = 0; kataIn = 0; resetWorld(); capture = null; updReadyUI(); app.classList.remove('cine'); }
   if (s === 'slash') { setScreen(''); }
   if (s === 'chase') { setScreen('sHud'); app.classList.add('cine'); $('#cNum').textContent = '0'; }
   if (s === 'result') { showResult(); }
@@ -594,12 +596,16 @@ function go(s) {
 function fire(p, forced) {
   if (state !== 'ready') return;
   power = clamp(p, 0, 1);
-  const glow = qi >= 1 && (T - qiFullAt) < 1.5;
+  const st0 = swingT != null ? swingT : T; swingT = null;
+  const glow = qi >= 1 && (st0 - qiFullAt) < PERFECT_WIN;
   perfect = forced ? forced.perf : glow;
   const mult = qi < 1 ? .55 + .4 * qi : glow ? 1.18 : .96;
   // 120本までは従来と同じ計算。120を超える分（全力＋一閃のときだけ届く）を残り30本に割り当てる
   const base = BASE_BAMBOO * Math.pow(power, 1.15) * mult, top = BASE_BAMBOO * 1.18;
-  N = forced ? clamp(forced.n, 1, MAX_BAMBOO) : clamp(Math.round(base <= BASE_BAMBOO ? base : BASE_BAMBOO + (base - BASE_BAMBOO) / (top - BASE_BAMBOO) * (MAX_BAMBOO - BASE_BAMBOO)), 1, MAX_BAMBOO);
+  N = clamp(Math.round(base <= BASE_BAMBOO ? base : BASE_BAMBOO + (base - BASE_BAMBOO) / (top - BASE_BAMBOO) * (GOD_BAMBOO - BASE_BAMBOO)), 1, GOD_BAMBOO);
+  // 150本に届く全力の一閃だけ、満タンの合図からの抜刀の早さで最大200本まで伸びる（0.6秒→150本、0.3秒以内→200本）
+  if (glow && N >= GOD_BAMBOO) { const react = st0 - qiFullAt; N = GOD_BAMBOO + Math.round((MAX_BAMBOO - GOD_BAMBOO) * clamp((.6 - react) / .3, 0, 1)); lastReact = react; }
+  if (forced) N = clamp(forced.n, 1, MAX_BAMBOO);
   go('slash');
   hitstop = .09; flash = 1; shake = 1; split = 1; splitAng = rr(-.55, -.3);
   A.sheath(); A.whoosh(power); vib([30, 20, 60]);
@@ -624,7 +630,7 @@ function cutBamboo(b, idx) {
   A.cut(idx);
   cutCount++;
   const n = $('#cNum'); n.textContent = cutCount; n.classList.remove('bump'); void n.offsetWidth; n.classList.add('bump');
-  const ms = { 10: ['疾風', 10], 25: ['迅雷', 25], 50: ['烈火', 50], 75: ['無双', 75], 100: ['神速', 100], 120: ['超越', 120], 140: ['天元', 140] }[cutCount];
+  const ms = { 10: ['疾風', 10], 25: ['迅雷', 25], 50: ['烈火', 50], 75: ['無双', 75], 100: ['神速', 100], 120: ['超越', 120], 140: ['天元', 140], 160: ['絶影', 160], 180: ['刹那', 180] }[cutCount];
   if (ms && cutCount < N) { cutin(ms[0], ms[1] + ' CUTS'); A.taiko(.8); hitstop = .05; shake = .7; flash = .35; vib(25); }
   else if (cutCount % 5 === 0) vib(8);
   shake = Math.max(shake, .25);
@@ -728,6 +734,8 @@ function update(rdt) {
       if (swipe.down && !swipe.fired) { if (T - swipe.lastMove > .08) qiAdd(rdt / 1.1); }
     }
     if (qi >= 1) qiFullT += rdt;
+    // 一閃の受付が終わったら気が散る（光も消える）→ 静止し直せば再び満ちる
+    if (qi >= 1 && !capture && T - qiFullAt >= PERFECT_WIN) { qi = .55; qiFullT = 0; scatterT = T; A.scatter && A.scatter(); }
     updReadyUI();
   }
   if (state === 'slash') {
@@ -770,6 +778,8 @@ function update(rdt) {
   camForState(rdt);
   camUpdate();
 }
+let swingT = null, lastReact = 0, scatterT = -9;
+const inWin = () => qi >= 1 && (T - qiFullAt) < PERFECT_WIN;
 function qiAdd(v) {
   const was = qi >= 1;
   qi = clamp(qi + v, 0, 1);
@@ -873,8 +883,9 @@ function composite() {
   }
   if (flash > 0) { fctx.fillStyle = `rgba(235,245,255,${flash * .85})`; fctx.fillRect(0, 0, w, h); }
   if (state === 'result' && confetti.length) drawConfetti(fctx, w, h);
-  if (state === 'ready' && qi >= 1) {
-    const a = .12 + .08 * Math.sin(T * 10);
+  if (state === 'ready' && inWin()) {
+    const rem = 1 - (T - qiFullAt) / PERFECT_WIN;
+    const a = (.1 + .1 * Math.sin(T * 14)) * (.4 + .6 * rem) + .05;
     const g = fctx.createRadialGradient(w / 2, h / 2, h * .2, w / 2, h / 2, h * .75);
     g.addColorStop(0, 'rgba(255,214,10,0)'); g.addColorStop(1, `rgba(255,200,40,${a})`);
     fctx.fillStyle = g; fctx.fillRect(0, 0, w, h);
@@ -905,7 +916,7 @@ function onMotion(e) {
       capture.R = Math.max(capture.R, R); capture.A = Math.max(capture.A, Am);
       const d = clamp(u[0] * capture.g0[0] + u[1] * capture.g0[1] + u[2] * capture.g0[2], -1, 1);
       capture.ang = Math.max(capture.ang, Math.acos(d) * 180 / Math.PI);
-    } else if (R > 340 && stT > .5 && T > motion.cool) { capture = { R, A: Am, t: 0, g0: u, ang: 0, flat: motion.flat > .5 }; }
+    } else if (R > 340 && stT > .5 && T > motion.cool) { capture = { R, A: Am, t: 0, g0: u, ang: 0, flat: motion.flat > .5 }; swingT = T; }
   }
 }
 window.addEventListener('devicemotion', onMotion);
@@ -936,7 +947,7 @@ window.addEventListener('pointermove', e => {
   const h0 = swipe.hist[0]; const d = Math.hypot(e.clientX - h0[0], e.clientY - h0[1]); const dtm = Math.max(16, now - h0[2]);
   if (d > Math.min(W, H) * .22) {
     const v = d / Math.min(W, H) / (dtm / 1000); // screens per second
-    swipe.fired = true; fire(Math.pow(clamp((v - 1) / 9, 0, 1), .85));
+    swipe.fired = true; swingT = T - Math.min(.15, dtm / 1000); fire(Math.pow(clamp((v - 1) / 9, 0, 1), .85));
   }
 });
 window.addEventListener('pointerup', () => { swipe.down = false; if (state === 'ready' && inputMode === 'swipe' && !swipe.fired) qi = Math.min(qi, qi * .5); });
@@ -996,6 +1007,7 @@ const A = (() => {
   return {
     unlock,
     setOn(v) { if (master) master.gain.value = v ? .9 : 0; },
+    scatter() { if (!ac) return; tone('sine', 880, 420, .35, .05); noise(.25, 'bandpass', 1200, 500, 2, .06); },
     ring() { if (!ac) return; [1760, 2637, 3951, 5274].forEach((f, i) => tone('sine', f, f * .998, 1.6 - i * .25, .06 / (i + 1))); },
     sheath() { noise(.28, 'bandpass', 1800, 7000, 2.5, .5); [3100, 4700, 6900].forEach((f, i) => tone('sine', f, f, .5, .05 / (i + 1), .05)); },
     whoosh(p) { noise(.45, 'bandpass', 300, 2600 + p * 2000, 1.2, .7); noise(.6, 'lowpass', 900, 120, .7, .5, .05); tone('sine', 90, 40, .5, .5, .03); },
@@ -1009,7 +1021,7 @@ const A = (() => {
     nick() { [2300, 3460].forEach((f, i) => tone('sine', f, f, .7, .08 / (i + 1))); noise(.08, 'highpass', 5000, 6000, 1, .3); },
     taiko(g = 1) { tone('sine', 110, 46, .55, .6 * g); noise(.15, 'lowpass', 1200, 200, .8, .45 * g); },
     final() { tone('sine', 70, 30, 1.4, .5); noise(1.2, 'bandpass', 5000, 900, 2, .2); [1318, 1975, 2637].forEach((f, i) => tone('sine', f, f, 2.2, .05 / (i + 1), .1)); },
-    result(r) { this.taiko(1); setTimeout(() => this.taiko(.8), 180); if (r >= 9) [784, 1046, 1318, 1568, 2093, 2637, 3136].forEach((f, i) => tone('triangle', f, f, 2.8, .05, .5 + i * .09)); if (r >= 5) [1046, 1568, 2093, 3136].forEach((f, i) => tone('sine', f, f, 2.4, .05, .35 + i * .07)); }
+    result(r) { this.taiko(1); setTimeout(() => this.taiko(.8), 180); if (r >= 10) { setTimeout(() => this.taiko(1.2), 380); [523, 659, 784, 1046, 1318, 1568, 2093, 2637].forEach((f, i) => tone('sine', f, f * 1.002, 3.6, .06, .9 + i * .11)); } if (r >= 9) [784, 1046, 1318, 1568, 2093, 2637, 3136].forEach((f, i) => tone('triangle', f, f, 2.8, .05, .5 + i * .09)); if (r >= 5) [1046, 1568, 2093, 3136].forEach((f, i) => tone('sine', f, f, 2.4, .05, .35 + i * .07)); }
   };
 })();
 function vib(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} }
@@ -1040,8 +1052,13 @@ function fitLogo() {
 function updReadyUI() {
   if (state !== 'ready') return;
   $('#readyHint').textContent = inputMode === 'swipe' ? L().swipeHold : (motion.flat >= .5 ? L().flatHint : L().hold);
-  $('#qiFill').style.width = (qi * 100).toFixed(1) + '%';
-  $('#qiWrap').classList.toggle('full', qi >= 1);
+  const win = inWin();
+  // 満タン中は残り時間でバーが減っていく（一閃の受付時間が見える）
+  $('#qiFill').style.width = ((win ? 1 - (T - qiFullAt) / PERFECT_WIN : qi) * 100).toFixed(1) + '%';
+  $('#qiWrap').classList.toggle('full', win);
+  $('#qiWrap').classList.toggle('late', win && T - qiFullAt > PERFECT_WIN * .6);
+  $('#qiWrap').classList.toggle('scatter', !win && T - scatterT < .9);
+  $('#qiLabel').textContent = (!win && T - scatterT < .9) ? L().scatter : L().qi;
 }
 let cutinTO = 0;
 function cutin(main, sub) { const c = $('#cutin'); c.innerHTML = main + (sub ? `<small>${sub}</small>` : ''); c.classList.remove('go'); void c.offsetWidth; c.classList.add('go'); clearTimeout(cutinTO); cutinTO = setTimeout(() => c.classList.remove('go'), 950); }
@@ -1049,9 +1066,10 @@ let toastTO = 0;
 function toast(s) { const t = $('#toast'); t.textContent = s; t.classList.add('on'); clearTimeout(toastTO); toastTO = setTimeout(() => t.classList.remove('on'), 3200); }
 let confetti = [], confLast = 0;
 const CONF_COL = ['#ffd60a', '#ff5d8f', '#5ad1ff', '#7dff9a', '#c79bff', '#ffffff', '#ff9f43'];
-function makeConfetti(n) {
+function makeConfetti(n, gold) {
   const a = [];
-  for (let i = 0; i < n; i++) a.push({ x: Math.random(), y: -Math.random() * 1.2, vx: (Math.random() - .5) * .08, vy: .12 + Math.random() * .16, r: Math.random() * 6.28, vr: (Math.random() - .5) * 8, f: Math.random() * 6.28, vf: 4 + Math.random() * 6, c: CONF_COL[i % CONF_COL.length], s: .6 + Math.random() * .7 });
+  const GC = ['#fff4c4', '#ffffff', '#ffd36a', '#f6c445', '#fffbe6', '#e8c66a'];
+  for (let i = 0; i < n; i++) a.push({ x: Math.random(), y: -Math.random() * 1.2, vx: (Math.random() - .5) * .08, vy: .12 + Math.random() * .16, r: Math.random() * 6.28, vr: (Math.random() - .5) * 8, f: Math.random() * 6.28, vf: 4 + Math.random() * 6, c: gold ? GC[i % GC.length] : CONF_COL[i % CONF_COL.length], s: .6 + Math.random() * .7 });
   confLast = performance.now(); return a;
 }
 function drawConfetti(g, w, h, arr = confetti) {
@@ -1078,13 +1096,13 @@ function showResult() {
   const nb = cutCount > best;
   if (nb) { best = cutCount; try { localStorage.setItem('iai_best', best); } catch (e) {} }
   lastResult = { n: cutCount, r, perfect };
-  $('#rRank').textContent = RANKS[r]; $('#rRank').classList.toggle('ex', r === 8); $('#rRank').classList.toggle('god', r === 9); $('#rRank').classList.remove('pop'); void $('#rRank').offsetWidth; $('#rRank').classList.add('pop');
+  $('#rRank').textContent = RANKS[r]; $('#rRank').classList.toggle('ex', r === 8); $('#rRank').classList.toggle('god', r === 9); $('#rRank').classList.toggle('zero', r === 10); app.classList.toggle('zeroRes', r === 10); $('#rRank').classList.remove('pop'); void $('#rRank').offsetWidth; $('#rRank').classList.add('pop');
   $('#rTitle').textContent = t.titles[r];
   $('#rNum').textContent = cutCount;
   const rb = $('#rBest'); rb.textContent = nb ? t.newBest : `${t.best} ${best}`; rb.classList.toggle('nb', nb);
   $('#bestNum').textContent = best;
   setScreen('sResult');
-  confetti = r === 9 ? makeConfetti(170) : [];
+  confetti = r >= 9 ? makeConfetti(r === 10 ? 220 : 170, r === 10) : [];
   A.result(r);
   updShareLink();
   shareImg = null; makeShareImage().then(b => shareImg = b);
@@ -1101,7 +1119,7 @@ async function makeShareImage(generic) {
   let g = x.createLinearGradient(0, 0, 1200, 0); g.addColorStop(0, 'rgba(14,26,43,.85)'); g.addColorStop(.5, 'rgba(14,26,43,.4)'); g.addColorStop(1, 'rgba(14,26,43,0)');
   x.fillStyle = g; x.fillRect(0, 0, 1200, 630);
   const t = generic ? I18N.ja : L(), r = lastResult;
-  if (!generic && r && r.r === 9) { const cf = makeConfetti(120); cf.forEach(p => p.y = Math.random()); confLast = performance.now() - 16; drawConfetti(x, 1200, 630, cf); x.setTransform(1, 0, 0, 1, 0, 0); }
+  if (!generic && r && r.r >= 9) { const cf = makeConfetti(120, r.r === 10); cf.forEach(p => p.y = Math.random()); confLast = performance.now() - 16; drawConfetti(x, 1200, 630, cf); x.setTransform(1, 0, 0, 1, 0, 0); }
   x.save(); x.transform(1, 0, -0.12, 1, 0, 0);
   x.textBaseline = 'alphabetic'; x.shadowColor = '#0e1a2b'; x.shadowBlur = 24;
   x.font = '400 92px "Dela Gothic One"'; const wa = x.measureText(t.name[0]).width;
@@ -1111,7 +1129,8 @@ async function makeShareImage(generic) {
   x.shadowBlur = 24; x.font = '700 190px Oswald'; x.fillStyle = '#fff'; const nTxt = String(r.n); x.fillText(nTxt, 120, 408);
   const nw = x.measureText(nTxt).width; x.font = '400 46px "Dela Gothic One"'; x.fillStyle = '#ffd60a'; x.fillText(t.unit, 132 + nw, 404);
   x.font = '700 120px Oswald'; const rw = x.measureText(RANKS[r.r]).width;
-  x.fillStyle = r.r >= 8 ? rainbowGrad(x, 150, rw, r.r === 9) : '#ffd60a'; if (r.r === 9) { x.shadowColor = 'rgba(255,255,255,.8)'; x.shadowBlur = 30; } x.fillText(RANKS[r.r], 150, 548); x.shadowColor = '#0e1a2b'; x.shadowBlur = 24;
+  if (r.r === 10) { x.font = '400 120px "Dela Gothic One"'; const g = x.createLinearGradient(150, 430, 150 + rw, 560); g.addColorStop(0, '#fff8dc'); g.addColorStop(.5, '#ffffff'); g.addColorStop(1, '#ffd36a'); x.fillStyle = g; x.shadowColor = 'rgba(255,230,160,.95)'; x.shadowBlur = 40; x.fillText('零', 150, 548); x.fillText('零', 150, 548); x.shadowColor = '#0e1a2b'; x.shadowBlur = 24; x.font = '700 120px Oswald'; } else {
+  x.fillStyle = r.r >= 8 ? rainbowGrad(x, 150, rw, r.r === 9) : '#ffd60a'; if (r.r === 9) { x.shadowColor = 'rgba(255,255,255,.8)'; x.shadowBlur = 30; } x.fillText(RANKS[r.r], 150, 548); x.shadowColor = '#0e1a2b'; x.shadowBlur = 24; }
   x.font = '900 40px "Zen Kaku Gothic New","Dela Gothic One",sans-serif'; x.fillStyle = '#fff';
   let tt = t.titles[r.r]; let fs = 40; while (x.measureText(tt).width > 1200 - 210 - rw - 80 && fs > 18) { fs -= 2; x.font = `900 ${fs}px "Zen Kaku Gothic New","Dela Gothic One",sans-serif`; }
   x.fillText(tt, 180 + rw, 530);
@@ -1202,13 +1221,13 @@ window.__iai = { fire: p => { qi = 1; qiFullAt = T; fire(p); }, go, get state() 
 
 // ---------- debug (artifact only: window.IAI_DEBUG) ----------
 if (window.IAI_DEBUG) {
-  const DBG = [['E', 3, 0], ['D', 8, 0], ['C', 16, 0], ['B', 28, 0], ['A', 45, 0], ['S', 66, 0], ['SS', 88, 0], ['SSS', 110, 1], ['EX', 135, 1], ['GOD', 150, 1]];
+  const DBG = [['E', 3, 0], ['D', 8, 0], ['C', 16, 0], ['B', 28, 0], ['A', 45, 0], ['S', 66, 0], ['SS', 88, 0], ['SSS', 110, 1], ['EX', 135, 1], ['GOD', 150, 1], ['GOD', 178, 1], ['零', 200, 1]];
   const st = document.createElement('style');
-  st.textContent = '#dbgBtn{position:absolute;z-index:20;top:calc(env(safe-area-inset-top) + 10px);right:10px;font:700 11px Oswald,sans-serif;letter-spacing:.12em;background:#e5484d;color:#fff;border:0;padding:6px 10px;cursor:pointer}#dbg{position:absolute;z-index:20;top:calc(env(safe-area-inset-top) + 44px);right:10px;background:rgba(14,26,43,.94);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2);padding:10px;display:none;width:220px}#dbg.on{display:block}#dbg p{font:900 11px var(--fB);color:#9fb0c8;margin-bottom:8px;line-height:1.5}#dbg .g{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}#dbg button{font:700 13px Oswald,sans-serif;padding:8px 0;border:0;background:rgba(255,255,255,.1);color:#fff;cursor:pointer;touch-action:manipulation}#dbg button.ex{background:linear-gradient(90deg,#ffc8d8,#c4ecff,#dccfff);color:#0e1a2b}#dbg button.god{background:linear-gradient(90deg,#ff2d55,#ffe600,#00c8ff,#ff2dd4);color:#0e1a2b}#dbg .opt{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font:900 11px var(--fB);color:#fff}#dbg .opt button{padding:6px 10px;font-size:11px}';
+  st.textContent = '#dbgBtn{position:absolute;z-index:20;top:calc(env(safe-area-inset-top) + 10px);right:10px;font:700 11px Oswald,sans-serif;letter-spacing:.12em;background:#e5484d;color:#fff;border:0;padding:6px 10px;cursor:pointer}#dbg{position:absolute;z-index:20;top:calc(env(safe-area-inset-top) + 44px);right:10px;background:rgba(14,26,43,.94);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2);padding:10px;display:none;width:220px}#dbg.on{display:block}#dbg p{font:900 11px var(--fB);color:#9fb0c8;margin-bottom:8px;line-height:1.5}#dbg .g{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#dbg button{font:700 13px Oswald,sans-serif;padding:8px 0;border:0;background:rgba(255,255,255,.1);color:#fff;cursor:pointer;touch-action:manipulation}#dbg button.ex{background:linear-gradient(90deg,#ffc8d8,#c4ecff,#dccfff);color:#0e1a2b}#dbg button.zero{background:linear-gradient(135deg,#fff8dc,#ffffff,#ffd36a);color:#0e1a2b;font-family:"Dela Gothic One"}#dbg button.god{background:linear-gradient(90deg,#ff2d55,#ffe600,#00c8ff,#ff2dd4);color:#0e1a2b}#dbg .opt{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font:900 11px var(--fB);color:#fff}#dbg .opt button{padding:6px 10px;font-size:11px}';
   document.head.appendChild(st);
   const btn = document.createElement('button'); btn.id = 'dbgBtn'; btn.textContent = 'DEBUG';
   const pan = document.createElement('div'); pan.id = 'dbg';
-  pan.innerHTML = '<p>ランク別オートプレイ（本数）</p><div class="g">' + DBG.map(([r, n, pf], i) => `<button data-i="${i}" class="${r === 'EX' ? 'ex' : r === 'GOD' ? 'god' : ''}">${r}<br><small>${n}</small></button>`).join('') + '</div><div class="opt"><span>自己ベストを0に戻す</span><button id="dbgReset">RESET</button></div>';
+  pan.innerHTML = '<p>ランク別オートプレイ（本数）</p><div class="g">' + DBG.map(([r, n, pf], i) => `<button data-i="${i}" class="${r === 'EX' ? 'ex' : r === 'GOD' ? 'god' : r === '零' ? 'zero' : ''}">${r}<br><small>${n}</small></button>`).join('') + '</div><div class="opt"><span>自己ベストを0に戻す</span><button id="dbgReset">RESET</button></div>';
   app.appendChild(btn); app.appendChild(pan);
   btn.addEventListener('click', () => pan.classList.toggle('on'));
   pan.addEventListener('click', e => {
