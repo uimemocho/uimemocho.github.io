@@ -579,20 +579,21 @@ function go(s) {
 }
 
 // ---------- trigger ----------
-function fire(p) {
+function fire(p, forced) {
   if (state !== 'ready') return;
   power = clamp(p, 0, 1);
   const glow = qi >= 1 && (T - qiFullAt) < 1.5;
-  perfect = glow;
+  perfect = forced ? forced.perf : glow;
   const mult = qi < 1 ? .55 + .4 * qi : glow ? 1.18 : .96;
   // 120本までは従来と同じ計算。120を超える分（全力＋一閃のときだけ届く）を残り30本に割り当てる
   const base = BASE_BAMBOO * Math.pow(power, 1.15) * mult, top = BASE_BAMBOO * 1.18;
-  N = clamp(Math.round(base <= BASE_BAMBOO ? base : BASE_BAMBOO + (base - BASE_BAMBOO) / (top - BASE_BAMBOO) * (MAX_BAMBOO - BASE_BAMBOO)), 1, MAX_BAMBOO);
+  N = forced ? clamp(forced.n, 1, MAX_BAMBOO) : clamp(Math.round(base <= BASE_BAMBOO ? base : BASE_BAMBOO + (base - BASE_BAMBOO) / (top - BASE_BAMBOO) * (MAX_BAMBOO - BASE_BAMBOO)), 1, MAX_BAMBOO);
   go('slash');
   hitstop = .09; flash = 1; shake = 1; split = 1; splitAng = rr(-.55, -.3);
   A.sheath(); A.whoosh(power); vib([30, 20, 60]);
   wave.on = false; wave.x = 0; wave.z = .6; wave.v = 0; wave.fade = 1; wave.done = false;
   cutin(perfect ? '<em>一閃</em>' : '斬', '');
+  if (forced) power = clamp(Math.pow(N / BASE_BAMBOO, 1 / 1.15), .08, 1);
 }
 function startChase() {
   go('chase');
@@ -1186,6 +1187,29 @@ function loop(now) {
 }
 // debug hook (testing only)
 window.__iai = { fire: p => { qi = 1; qiFullAt = T; fire(p); }, go, get state() { return state; }, get cut() { return cutCount; }, skip: t => { for (let i = 0; i < t * 60; i++) { update(1 / 60); } render(); }, setQi: v => { qi = v; if (v >= 1) qiFullAt = T; }, ogp: async (g = true) => { const b = await makeShareImage(g); return await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); }); } };
+
+// ---------- debug (artifact only: window.IAI_DEBUG) ----------
+if (window.IAI_DEBUG) {
+  const DBG = [['E', 3, 0], ['D', 8, 0], ['C', 16, 0], ['B', 28, 0], ['A', 45, 0], ['S', 66, 0], ['SS', 88, 0], ['SSS', 110, 1], ['EX', 135, 1], ['GOD', 150, 1]];
+  const st = document.createElement('style');
+  st.textContent = '#dbgBtn{position:absolute;z-index:20;top:calc(env(safe-area-inset-top) + 10px);right:10px;font:700 11px Oswald,sans-serif;letter-spacing:.12em;background:#e5484d;color:#fff;border:0;padding:6px 10px;cursor:pointer}#dbg{position:absolute;z-index:20;top:calc(env(safe-area-inset-top) + 44px);right:10px;background:rgba(14,26,43,.94);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2);padding:10px;display:none;width:220px}#dbg.on{display:block}#dbg p{font:900 11px var(--fB);color:#9fb0c8;margin-bottom:8px;line-height:1.5}#dbg .g{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}#dbg button{font:700 13px Oswald,sans-serif;padding:8px 0;border:0;background:rgba(255,255,255,.1);color:#fff;cursor:pointer;touch-action:manipulation}#dbg button.ex{background:linear-gradient(90deg,#ffc8d8,#c4ecff,#dccfff);color:#0e1a2b}#dbg button.god{background:linear-gradient(90deg,#ff2d55,#ffe600,#00c8ff,#ff2dd4);color:#0e1a2b}#dbg .opt{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font:900 11px var(--fB);color:#fff}#dbg .opt button{padding:6px 10px;font-size:11px}';
+  document.head.appendChild(st);
+  const btn = document.createElement('button'); btn.id = 'dbgBtn'; btn.textContent = 'DEBUG';
+  const pan = document.createElement('div'); pan.id = 'dbg';
+  pan.innerHTML = '<p>ランク別オートプレイ（本数）</p><div class="g">' + DBG.map(([r, n, pf], i) => `<button data-i="${i}" class="${r === 'EX' ? 'ex' : r === 'GOD' ? 'god' : ''}">${r}<br><small>${n}</small></button>`).join('') + '</div><div class="opt"><span>自己ベストを0に戻す</span><button id="dbgReset">RESET</button></div>';
+  app.appendChild(btn); app.appendChild(pan);
+  btn.addEventListener('click', () => pan.classList.toggle('on'));
+  pan.addEventListener('click', e => {
+    if (e.target.closest('#dbgReset')) { best = 0; try { localStorage.removeItem('iai_best'); } catch (er) {} $('#bestNum').textContent = 0; toast('BEST = 0'); return; }
+    const b = e.target.closest('button[data-i]'); if (!b) return;
+    const [r, n, pf] = DBG[+b.dataset.i];
+    A.unlock(); pan.classList.remove('on');
+    for (const m of document.querySelectorAll('.modal.on')) m.classList.remove('on');
+    inputMode = 'swipe'; go('ready');
+    // 気が溜まって光る所まで見せてから自動で抜刀
+    let k = 0; const iv = setInterval(() => { if (state !== 'ready') { clearInterval(iv); return; } qiAdd(.07); if (++k > 22) { clearInterval(iv); fire(.5, { n, perf: !!pf }); } }, 45);
+  });
+}
 
 buildWorld();
 resize(); addEventListener('resize', resize);
