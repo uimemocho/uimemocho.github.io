@@ -6,7 +6,7 @@
 <title>フィンガーパワー</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Noto+Sans+JP:wght@500;700;900&family=Noto+Sans+KR:wght@700;900&family=Noto+Sans+SC:wght@700;900&family=Noto+Sans+TC:wght@700;900&display=swap" rel="stylesheet">
 <style>
 /*
 VOICE: 地下格闘技場の湿った空気。無口で、叩いた瞬間だけ全部が爆発する。
@@ -15,10 +15,10 @@ PICTURE: 3Dの測定器そのもの。赤い7セグLEDとランクランプ、�
 COLOUR and TYPE: 墨色の闇／骨白の文字／危険表示の黄色1色。Noto Sans JP 900 + Anton。
 LAYOUT: 画面全体が3D。UIは中央揃えの最小限、結果は下部シート。
 */
-:root{--bg:#070807;--ink:#efe9de;--dim:#8f8a80;--acc:#ffcc1a;--line:rgba(239,233,222,.16)}
+:root{--f:"Noto Sans JP","Hiragino Sans",system-ui,sans-serif;--bg:#070807;--ink:#efe9de;--dim:#8f8a80;--acc:#ffcc1a;--line:rgba(239,233,222,.16)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;
-  font:500 15px/1.6 "Noto Sans JP",system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+  font:500 15px/1.6 var(--f);-webkit-user-select:none;user-select:none;touch-action:manipulation}
 #gl{position:fixed;inset:0;width:100%;height:100%;display:block}
 #crack{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity .6s}
 .layer{position:fixed;inset:0;pointer-events:none;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
@@ -107,6 +107,16 @@ h1{margin:0;font-weight:900;font-size:clamp(36px,10.6vw,104px);line-height:1.02;
 #dbg{position:fixed;right:8px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:4px;z-index:9}
 #dbg button{background:rgba(0,0,0,.7);border:1px solid #444;color:#ccc;font-size:11px;min-height:30px;padding:0 8px;border-radius:3px}
 #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg);font-family:Anton,sans-serif;letter-spacing:.3em;color:var(--dim);z-index:20;transition:opacity .5s}
+.langWrap{position:absolute;top:max(16px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));z-index:5}
+#langBtn{display:flex;align-items:center;gap:7px;color:var(--ink);min-height:38px;padding:0 14px}
+#langPanel{position:absolute;right:0;top:46px;width:min(300px,calc(100vw - 32px));display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px;background:rgba(9,10,9,.95);border:1px solid var(--line);border-radius:6px;box-shadow:0 12px 30px rgba(0,0,0,.6)}
+#langPanel.hide{display:none}
+#langPanel button{min-height:42px;border:1px solid var(--line);border-radius:3px;font-size:13px;font-weight:700;color:var(--dim);padding:0 4px}
+#langPanel button.on{background:var(--acc);border-color:var(--acc);color:#0b0b0a}
+h1.latin{letter-spacing:0;font-size:clamp(34px,10vw,96px)}
+html[lang=ko]{--f:"Noto Sans KR","Apple SD Gothic Neo",system-ui,sans-serif}
+html[lang=zh-Hans]{--f:"Noto Sans SC","PingFang SC",system-ui,sans-serif}
+html[lang=zh-Hant]{--f:"Noto Sans TC","PingFang TC",system-ui,sans-serif}
 @media (prefers-reduced-motion:reduce){#prompt .big{animation:none}}
 </style>
 </head>
@@ -116,34 +126,35 @@ h1{margin:0;font-weight:900;font-size:clamp(36px,10.6vw,104px);line-height:1.02;
 <div id="flash"></div>
 
 <div id="title" class="layer">
+  <div class="langWrap"><button id="langBtn" class="chip"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.8 2.6 15.2 0 18M12 3c-2.6 2.8-2.6 15.2 0 18"/></svg><span class="lbl">日本語</span><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 9l7 7 7-7"/></svg></button><div id="langPanel" class="hide"></div></div>
   <div class="tgroup">
-    <h1>フィンガーパワー</h1>
-    <div class="en">FINGER POWER</div>
+    <h1 id="tName">フィンガーパワー</h1>
+    <div class="en" id="tSub">FINGER POWER</div>
   </div>
   <div class="mode" id="mode">
-    <button data-m="sensor">センサー判定</button>
-    <button data-m="gauge">ゲージ判定</button>
+    <button data-m="sensor" data-i18n="modeS">センサー判定</button>
+    <button data-m="gauge" data-i18n="modeG">ゲージ判定</button>
   </div>
-  <div class="best">自己ベスト<b id="tBest">0</b>g</div>
-  <div class="startWrap"><button id="startBtn">測定する</button></div>
+  <div class="best"><span data-i18n="best">自己ベスト</span><b id="tBest">0</b>g</div>
+  <div class="startWrap"><button id="startBtn" data-i18n="start">測定する</button></div>
 </div>
 
 <div id="hud" class="layer">
   <div class="top">
-    <div class="hbest">自己ベスト<b id="hBest">0 g</b></div>
+    <div class="hbest"><span data-i18n="best">自己ベスト</span><b id="hBest">0 g</b></div>
     <button class="chip" id="muteBtn">SOUND ON</button>
   </div>
   <div id="howto"></div>
   <div id="prompt">
     <div id="gauge" class="hide"><div class="bar"></div><div class="tick" style="left:94%"></div><div id="needle"></div></div>
-    <div class="big">叩け</div>
+    <div class="big" data-i18n="prompt">叩け</div>
     <div class="sub" id="promptSub">画面のどこでも、指一本で</div>
   </div>
 </div>
 <div id="tapzone"></div>
 
 <div id="boom"></div>
-<div id="readout"><span id="num">0</span><span class="u">g</span><span id="newrec">自己ベスト更新</span><span id="stamp"></span></div>
+<div id="readout"><span id="num">0</span><span class="u">g</span><span id="newrec" data-i18n="newrec">自己ベスト更新</span><span id="stamp"></span></div>
 
 <section id="result">
   <div class="rhead">
@@ -152,13 +163,13 @@ h1{margin:0;font-weight:900;font-size:clamp(36px,10.6vw,104px);line-height:1.02;
   </div>
   <div class="rmeta">
     <img id="shot" alt="シェア用の結果画像">
-    <p>自己ベスト <b id="rBest">0</b> g<br><span id="saveHint">画像は長押しで保存できます</span></p>
+    <p><span data-i18n="best">自己ベスト</span> <b id="rBest">0</b> g<br><span id="saveHint">画像は長押しで保存できます</span></p>
   </div>
   <div class="btns">
-    <a class="btn" id="shareX" href="#" target="_blank" rel="noopener">Xに投稿</a>
-    <button class="btn" id="retry">もう一発</button>
-    <button class="btn" id="toTitle">タイトルへ</button>
-    <a class="btn hide" id="saveImg" download="finger-power.png">画像を保存</a>
+    <a class="btn" id="shareX" href="#" target="_blank" rel="noopener" data-i18n="share">Xに投稿</a>
+    <button class="btn" id="retry" data-i18n="retry">もう一発</button>
+    <button class="btn" id="toTitle" data-i18n="toTitle">タイトルへ</button>
+    <a class="btn hide" id="saveImg" download="finger-power.png" data-i18n="save">画像を保存</a>
   </div>
 </section>
 <div id="toast"></div>
@@ -169,7 +180,6 @@ h1{margin:0;font-weight:900;font-size:clamp(36px,10.6vw,104px);line-height:1.02;
 {
 const $=s=>document.querySelector(s);
 const GAME_URL='https://uimemocho.github.io/apps/finger-power/';
-const TAG='フィンガーパワー';
 const PUBLIC=location.hostname==='uimemocho.github.io';
 const DEBUG=!PUBLIC&&/debug/.test(location.hash+location.search);
 const IN_FRAME=(()=>{try{return window.self!==window.top}catch(e){return true}})();
@@ -185,6 +195,34 @@ const RANKS=[
  {r:'SS',min:5400,t:'測定器クラッシャー',c:'修理代は、店主の奢りだそうだ。',w:'ゴガァン!!!'},
  {r:'SSS',min:9000,t:'人差し指の神話',c:'今夜、この地下で伝説が生まれた。',w:'ドッゴォォン!!!'}
 ];
+const LANG_LIST=[['ja','日本語'],['en','English'],['zh-Hans','简体中文'],['zh-Hant','繁體中文'],['ko','한국어'],['fr','Français'],['de','Deutsch'],['ru','Русский'],['it','Italiano']];
+const I18N={
+ja:{name:'フィンガーパワー',start:'測定する',best:'自己ベスト',prompt:'叩け',promptSub:'画面のどこでも、指一本で',how1:'スマホを片手で持ち、',how2:'人差し指で思い切り叩け。',how3:'落とさないよう、ほどほどに。',gauge:'針が右端に来た瞬間に叩け。',newrec:'自己ベスト更新',share:'Xに投稿',retry:'もう一発',toTitle:'タイトルへ',save:'画像を保存',hold:'画像は長押しで保存できます',btn:'下のボタンから画像を保存できます',noSensor:'加速度センサーが使えません。スマホで開いて、センサーを許可してください',fallback:'センサーが取得できないため、ゲージ判定で測ります',line:'フィンガーパワー測定結果\n{g} g ／ ランク{r}「{t}」\n',rank:'RANK',alt:'シェア用の結果画像',modeS:'センサー判定',modeG:'ゲージ判定',tag:'フィンガーパワー',
+ ranks:[['押しただけ','指先に、まだ迷いがある。','ぺちっ'],['呼び鈴係','ピンポンは鳴る。それだけだ。','トンッ'],['ノック職人','扉の向こうの誰かが、振り返った。','ドンッ'],['地下の新人','観客が、こっちを見始めた。','ドゴッ!'],['指先の喧嘩屋','その一本で、場の空気が変わった。','ドゴォッ!!'],['鋼鉄の人差し指','測定器が悲鳴を上げている。','ズドォン!!'],['測定器クラッシャー','修理代は、店主の奢りだそうだ。','ゴガァン!!!'],['人差し指の神話','今夜、この地下で伝説が生まれた。','ドッゴォォン!!!']]},
+en:{name:'FINGER POWER',start:'MEASURE',best:'Best',prompt:'STRIKE',promptSub:'Anywhere on the screen, one finger',how1:'Hold your phone in one hand,',how2:'strike hard with your index finger.',how3:"Don't drop it. Easy does it.",gauge:'Strike when the needle hits the right end.',newrec:'NEW BEST',share:'Post on X',retry:'One more',toTitle:'Title',save:'Save image',hold:'Long-press the image to save it',btn:'Save the image with the button below',noSensor:'Motion sensor unavailable. Open this on a phone and allow motion access.',fallback:'No sensor data, measuring in gauge mode.',line:'FINGER POWER result\n{g} g / Rank {r} "{t}"\n',rank:'RANK',alt:'Result image for sharing',modeS:'Sensor',modeG:'Gauge',tag:'FingerPower',
+ ranks:[['Just a Poke','There is still doubt in that fingertip.','tap.'],['Doorbell Ringer','The bell rings. That is all.','THUD'],['Knock Artisan','Someone behind the door turned around.','BAM!'],['Underground Rookie','The crowd starts to look your way.','WHAM!'],['Fingertip Brawler','One finger, and the room went quiet.','SLAM!!'],['Steel Index Finger','The machine is screaming.','KABOOM!!'],['Machine Crusher','The owner says repairs are on the house.','KRABOOM!!!'],['Legend of the Index Finger','Tonight, a legend was born underground.','MEGABOOM!!!']]},
+'zh-Hans':{name:'FINGER POWER',start:'开始测量',best:'个人最佳',prompt:'敲！',promptSub:'屏幕任意位置，一根手指',how1:'单手握住手机，',how2:'用食指狠狠敲下去。',how3:'别把手机摔了，悠着点。',gauge:'指针到达右端的瞬间敲下。',newrec:'刷新个人最佳',share:'发布到X',retry:'再来一发',toTitle:'返回标题',save:'保存图片',hold:'长按图片即可保存',btn:'可用下方按钮保存图片',noSensor:'无法使用加速度传感器。请用手机打开并允许传感器权限',fallback:'无法获取传感器数据，改用仪表判定',line:'FINGER POWER 测量结果\n{g} g / 等级{r}「{t}」\n',rank:'等级',alt:'用于分享的结果图片',modeS:'传感器',modeG:'仪表',tag:'FingerPower',
+ ranks:[['只是碰了一下','指尖还带着犹豫。','啪'],['门铃担当','门铃响了，仅此而已。','咚'],['敲门匠人','门后的人回头了。','咚！'],['地下新人','观众开始注意你了。','砰！'],['指尖斗士','一根手指，改变了全场气氛。','轰！！'],['钢铁食指','测量机在惨叫。','轰隆！！'],['测量机粉碎者','修理费，老板请客。','轰隆隆！！！'],['食指神话','今夜，地下诞生了传说。','轰——隆！！！']]},
+'zh-Hant':{name:'FINGER POWER',start:'開始測量',best:'個人最佳',prompt:'敲！',promptSub:'螢幕任意位置，一根手指',how1:'單手握住手機，',how2:'用食指狠狠敲下去。',how3:'別把手機摔了，悠著點。',gauge:'指針到達右端的瞬間敲下。',newrec:'刷新個人最佳',share:'發布到X',retry:'再來一發',toTitle:'返回標題',save:'儲存圖片',hold:'長按圖片即可儲存',btn:'可用下方按鈕儲存圖片',noSensor:'無法使用加速度感測器。請用手機開啟並允許感測器權限',fallback:'無法取得感測器資料，改用儀表判定',line:'FINGER POWER 測量結果\n{g} g / 等級{r}「{t}」\n',rank:'等級',alt:'用於分享的結果圖片',modeS:'感測器',modeG:'儀表',tag:'FingerPower',
+ ranks:[['只是碰了一下','指尖還帶著猶豫。','啪'],['門鈴擔當','門鈴響了，僅此而已。','咚'],['敲門匠人','門後的人回頭了。','咚！'],['地下新人','觀眾開始注意你了。','砰！'],['指尖鬥士','一根手指，改變了全場氣氛。','轟！！'],['鋼鐵食指','測量機在慘叫。','轟隆！！'],['測量機粉碎者','修理費，老闆請客。','轟隆隆！！！'],['食指神話','今夜，地下誕生了傳說。','轟——隆！！！']]},
+ko:{name:'FINGER POWER',start:'측정하기',best:'최고 기록',prompt:'쳐라',promptSub:'화면 어디든, 손가락 하나로',how1:'한 손으로 폰을 들고',how2:'검지로 힘껏 쳐라.',how3:'떨어뜨리지 않게, 적당히.',gauge:'바늘이 오른쪽 끝에 닿는 순간 쳐라.',newrec:'최고 기록 갱신',share:'X에 게시',retry:'한 번 더',toTitle:'타이틀로',save:'이미지 저장',hold:'이미지를 길게 눌러 저장하세요',btn:'아래 버튼으로 이미지를 저장하세요',noSensor:'가속도 센서를 사용할 수 없습니다. 스마트폰에서 열고 센서를 허용해 주세요',fallback:'센서를 읽을 수 없어 게이지 판정으로 측정합니다',line:'FINGER POWER 측정 결과\n{g} g / 랭크 {r}「{t}」\n',rank:'랭크',alt:'공유용 결과 이미지',modeS:'센서',modeG:'게이지',tag:'FingerPower',
+ ranks:[['살짝 눌렀을 뿐','손끝에 아직 망설임이 있다.','톡'],['초인종 담당','벨은 울린다. 그뿐이다.','쿵'],['노크 장인','문 너머의 누군가가 돌아봤다.','쾅!'],['지하의 신인','관객이 이쪽을 보기 시작했다.','콰앙!'],['손끝의 싸움꾼','손가락 하나로 분위기가 바뀌었다.','콰광!!'],['강철 검지','측정기가 비명을 지르고 있다.','콰쾅!!'],['측정기 파괴자','수리비는 사장님이 쏜대.','콰과광!!!'],['검지의 신화','오늘 밤, 이 지하에서 전설이 태어났다.','콰콰쾅!!!']]},
+fr:{name:'FINGER POWER',start:'MESURER',best:'Record',prompt:'FRAPPE',promptSub:"N'importe où sur l'écran, avec un doigt",how1:"Tiens ton téléphone d'une main,",how2:"frappe fort avec l'index.",how3:'Ne le fais pas tomber. Avec modération.',gauge:"Frappe quand l'aiguille touche le bord droit.",newrec:'NOUVEAU RECORD',share:'Publier sur X',retry:'Encore un',toTitle:'Titre',save:"Enregistrer l'image",hold:"Appui long sur l'image pour l'enregistrer",btn:"Enregistre l'image avec le bouton ci-dessous",noSensor:"Capteur de mouvement indisponible. Ouvre la page sur un téléphone et autorise l'accès.",fallback:'Pas de données du capteur : mesure en mode jauge.',line:'Résultat FINGER POWER\n{g} g / Rang {r} « {t} »\n',rank:'RANG',alt:'Image du résultat à partager',modeS:'Capteur',modeG:'Jauge',tag:'FingerPower',
+ ranks:[['Simple effleurement','Il reste du doute au bout de ce doigt.','tac'],['Sonneur de porte','La sonnette sonne. Rien de plus.','TOC'],['Artisan du toc-toc',"Quelqu'un derrière la porte s'est retourné.",'BAM !'],['Recrue du sous-sol','La foule commence à te regarder.','VLAN !'],['Bagarreur du bout des doigts',"Un seul doigt, et l'ambiance a changé.",'BOUM !!'],["Index d'acier",'La machine hurle.','KABOUM !!'],['Broyeur de machines','Le patron offre la réparation.','KRABOUM !!!'],["La légende de l'index",'Ce soir, une légende est née sous terre.','MÉGABOUM !!!']]},
+de:{name:'FINGER POWER',start:'MESSEN',best:'Bestwert',prompt:'SCHLAG ZU',promptSub:'Irgendwo auf dem Bildschirm, mit einem Finger',how1:'Halte das Handy in einer Hand,',how2:'schlag fest mit dem Zeigefinger zu.',how3:'Nicht fallen lassen. Mit Maß.',gauge:'Schlag zu, wenn die Nadel rechts anschlägt.',newrec:'NEUER BESTWERT',share:'Auf X posten',retry:'Noch einmal',toTitle:'Titel',save:'Bild speichern',hold:'Bild lange drücken, um es zu speichern',btn:'Bild über den Button unten speichern',noSensor:'Bewegungssensor nicht verfügbar. Auf dem Smartphone öffnen und Zugriff erlauben.',fallback:'Keine Sensordaten, Messung im Anzeigemodus.',line:'FINGER POWER Ergebnis\n{g} g / Rang {r} „{t}“\n',rank:'RANG',alt:'Ergebnisbild zum Teilen',modeS:'Sensor',modeG:'Anzeige',tag:'FingerPower',
+ ranks:[['Nur angetippt','Da ist noch Zögern in der Fingerspitze.','tipp'],['Klingeldrücker','Die Klingel klingelt. Mehr nicht.','TOCK'],['Klopfmeister','Jemand hinter der Tür hat sich umgedreht.','BUMM!'],['Kellerneuling','Das Publikum wird aufmerksam.','WUMM!'],['Fingerspitzen-Raufbold','Ein Finger, und die Stimmung kippte.','KRACH!!'],['Stählerner Zeigefinger','Das Messgerät schreit.','KABUMM!!'],['Maschinenbrecher','Die Reparatur geht aufs Haus.','KRAWUMM!!!'],['Legende des Zeigefingers','Heute Nacht wurde im Untergrund eine Legende geboren.','MEGAWUMM!!!']]},
+ru:{name:'FINGER POWER',start:'ИЗМЕРИТЬ',best:'Рекорд',prompt:'БЕЙ',promptSub:'В любом месте экрана, одним пальцем',how1:'Держи телефон одной рукой',how2:'и бей указательным пальцем изо всех сил.',how3:'Не урони. Без фанатизма.',gauge:'Бей, когда стрелка дойдёт до правого края.',newrec:'НОВЫЙ РЕКОРД',share:'Опубликовать в X',retry:'Ещё раз',toTitle:'В меню',save:'Сохранить изображение',hold:'Нажми и удерживай изображение, чтобы сохранить',btn:'Сохрани изображение кнопкой ниже',noSensor:'Датчик движения недоступен. Открой на телефоне и разреши доступ.',fallback:'Нет данных датчика, измерение по шкале.',line:'Результат FINGER POWER\n{g} g / Ранг {r} «{t}»\n',rank:'РАНГ',alt:'Изображение результата для публикации',modeS:'Датчик',modeG:'Шкала',tag:'FingerPower',
+ ranks:[['Просто коснулся','В кончике пальца ещё сомнение.','тык'],['Звонарь у двери','Звонок звенит. И всё.','ТУК'],['Мастер стука','Кто-то за дверью обернулся.','БАМ!'],['Новичок подвала','Публика начинает смотреть на тебя.','БАХ!'],['Драчун кончиком пальца','Один палец, и атмосфера изменилась.','БУМ!!'],['Стальной указательный','Измеритель кричит.','БАБАХ!!'],['Крушитель автоматов','Ремонт за счёт заведения.','КРАБУМ!!!'],['Легенда указательного пальца','Этой ночью в подвале родилась легенда.','МЕГАБУМ!!!']]},
+it:{name:'FINGER POWER',start:'MISURA',best:'Record',prompt:'COLPISCI',promptSub:'Ovunque sullo schermo, con un dito',how1:'Tieni il telefono con una mano,',how2:"colpisci forte con l'indice.",how3:'Non farlo cadere. Con moderazione.',gauge:"Colpisci quando l'ago tocca il bordo destro.",newrec:'NUOVO RECORD',share:'Pubblica su X',retry:'Ancora uno',toTitle:'Titolo',save:'Salva immagine',hold:"Tieni premuto sull'immagine per salvarla",btn:"Salva l'immagine con il pulsante qui sotto",noSensor:"Sensore di movimento non disponibile. Apri su uno smartphone e consenti l'accesso.",fallback:'Nessun dato dal sensore: misura in modalità indicatore.',line:'Risultato FINGER POWER\n{g} g / Rango {r} «{t}»\n',rank:'RANGO',alt:'Immagine del risultato da condividere',modeS:'Sensore',modeG:'Indicatore',tag:'FingerPower',
+ ranks:[['Solo un tocco',"C'è ancora esitazione in quel dito.",'tic'],['Suonacampanelli','Il campanello suona. Tutto qui.','TOC'],['Artigiano del bussare','Qualcuno dietro la porta si è voltato.','BAM!'],['Recluta del sotterraneo','Il pubblico inizia a guardarti.','SBAM!'],['Attaccabrighe del polpastrello',"Un dito solo, e l'atmosfera è cambiata.",'BUM!!'],["Indice d'acciaio",'La macchina sta urlando.','KABUM!!'],['Distruttore di macchine','La riparazione la offre il proprietario.','KRABUM!!!'],["La leggenda dell'indice",'Stanotte, nel sotterraneo, è nata una leggenda.','MEGABUM!!!']]}
+};
+let LANG=(()=>{try{const s=localStorage.getItem('fp_lang');if(s&&I18N[s])return s}catch(e){}const n=(navigator.language||'en').toLowerCase();if(n.startsWith('zh'))return /tw|hk|mo|hant/.test(n)?'zh-Hant':'zh-Hans';for(const [c] of LANG_LIST)if(n.startsWith(c.toLowerCase()))return c;return 'en'})();
+const t=(k,v)=>{let s=(I18N[LANG]||I18N.en)[k];if(s==null)s=I18N.ja[k]||k;if(v)for(const a in v)s=s.split('{'+a+'}').join(v[a]);return s};
+const FONT=()=>getComputedStyle(document.documentElement).getPropertyValue('--f').trim()||'"Noto Sans JP",sans-serif';
+function applyLang(){document.documentElement.lang=LANG;const L=I18N[LANG];RANKS.forEach((r,i)=>{r.t=L.ranks[i][0];r.c=L.ranks[i][1];r.w=L.ranks[i][2]});
+ document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=t(el.dataset.i18n));$('#tName').textContent=t('name');$('#tSub').classList.toggle('hide',LANG!=='ja');$('#tName').classList.toggle('latin',LANG!=='ja');
+ $('#shot').alt=t('alt');const lb=$('#langBtn .lbl');if(lb)lb.textContent=LANG_LIST.find(l=>l[0]===LANG)[1];document.querySelectorAll('#langPanel button').forEach(b=>b.classList.toggle('on',b.dataset.l===LANG));if(langReady)setMode(mode)}
+let langReady=false;
 const rankOf=g=>{let i=0;RANKS.forEach((r,k)=>{if(g>=r.min)i=k});return i};
 const fmt=n=>Math.round(n).toLocaleString('en-US');
 const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t, rnd=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
@@ -471,16 +509,19 @@ function measureGauge(v){let g=150+Math.pow(v,2.4)*7400+rnd(100);if(v>.985)g+=60
 /* UI */
 function showToast(s){const t=$('#toast');t.textContent=s;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2600)}
 function setMode(m){mode=m;document.querySelectorAll('#mode button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
- $('#howto').innerHTML=m==='sensor'?'<span>スマホを片手で持ち、</span><span>人差し指で思い切り叩け。</span><br><span class="c">落とさないよう、ほどほどに。</span>':'<span>針が右端に来た瞬間に叩け。</span>'}
-document.querySelectorAll('#mode button').forEach(b=>b.onclick=()=>setMode(b.dataset.m));setMode(mode);if(!GAUGE_OK)$('#mode').classList.add('hide');
+ const hw=$('#howto');hw.innerHTML='';const sp=(tx,c)=>{const e=document.createElement('span');e.textContent=tx;if(c)e.className=c;hw.appendChild(e)};if(m==='sensor'){sp(t('how1'));sp(t('how2'));hw.appendChild(document.createElement('br'));sp(t('how3'),'c')}else sp(t('gauge'))}
+document.querySelectorAll('#mode button').forEach(b=>b.onclick=()=>setMode(b.dataset.m));setMode(mode);
+{const lp=$('#langPanel');LANG_LIST.forEach(([c,n])=>{const b=document.createElement('button');b.textContent=n;b.dataset.l=c;b.onclick=e=>{e.stopPropagation();LANG=c;try{localStorage.setItem('fp_lang',c)}catch(err){}applyLang();lp.classList.add('hide')};lp.appendChild(b)});
+ $('#langBtn').onclick=e=>{e.stopPropagation();lp.classList.toggle('hide')};document.addEventListener('pointerdown',e=>{if(!e.target.closest('.langWrap'))lp.classList.add('hide')});
+ langReady=true;applyLang()}if(!GAUGE_OK)$('#mode').classList.add('hide');
 const updBest=()=>{$('#tBest').textContent=fmt(best);$('#hBest').textContent=fmt(best)+' g'};updBest();
 $('#muteBtn').onclick=e=>{e.stopPropagation();AU.mute(!AU.muted);$('#muteBtn').textContent=AU.muted?'SOUND OFF':'SOUND ON'};
 
 $('#startBtn').onclick=async()=>{AU.init();if(AU.ctx&&AU.ctx.state==='suspended')AU.ctx.resume();
- if(mode==='sensor'){const ok=await enableMotion();const t0=performance.now();await new Promise(r=>setTimeout(r,700));if(!ok||motionSeen<t0){if(!GAUGE_OK){showToast('加速度センサーが使えません。スマホで開いて、センサーを許可してください');return}setMode('gauge');showToast('センサーが取得できないため、ゲージ判定で測ります')}}
+ if(mode==='sensor'){const ok=await enableMotion();const t0=performance.now();await new Promise(r=>setTimeout(r,700));if(!ok||motionSeen<t0){if(!GAUGE_OK){showToast(t('noSensor'));return}setMode('gauge');showToast(t('fallback'))}}
  $('#title').classList.add('hide');$('#hud').classList.add('on');state='intro';setCam('aim');later(1.1,toAim)};
 function toAim(){state='aim';$('#prompt').classList.remove('hide');$('#gauge').classList.toggle('hide',mode!=='gauge');
- $('#promptSub').textContent=mode==='gauge'?'':'画面のどこでも、指一本で';$('#tapzone').classList.add('on');const hw=$('#howto');hw.classList.add('on');clearTimeout(hw._t);hw._t=setTimeout(()=>hw.classList.remove('on'),2800);gaugePhase=0;drawLED('-----',1);drawLamps(-1)}
+ $('#promptSub').textContent=mode==='gauge'?'':t('promptSub');$('#tapzone').classList.add('on');const hw=$('#howto');hw.classList.add('on');clearTimeout(hw._t);hw._t=setTimeout(()=>hw.classList.remove('on'),2800);gaugePhase=0;drawLED('-----',1);drawLamps(-1)}
 $('#tapzone').addEventListener('pointerdown',e=>{if(state!=='aim')return;e.preventDefault();doTap()});
 function doTap(forced){state='strike';$('#howto').classList.remove('on');$('#tapzone').classList.remove('on');$('#prompt').classList.add('hide');AU.whoosh();
  const t0=performance.now();strike={t:0,grams:null,hit:false,rec:0};
@@ -513,11 +554,11 @@ function slamResult(){const {g,tier}=count;state='slam';drawLED(String(Math.roun
  later(2.2,()=>{pendingShot=frame=>buildShare(frame).then(showResult)})}
 function showResult(){const {g,tier}=lastResult,R=RANKS[tier];state='result';
  const rr=$('#rRank');rr.textContent=R.r;rr.className='rk-'+R.r;$('#rTitle').textContent=R.t;$('#rComment').textContent=R.c;$('#rBest').textContent=fmt(best);
- const text=`フィンガーパワー測定結果\n${fmt(g)} g ／ ランク${R.r}「${R.t}」\n`;
- $('#shareX').href='https://twitter.com/intent/tweet?text='+encodeURIComponent(text)+'&url='+encodeURIComponent(GAME_URL)+'&hashtags='+encodeURIComponent(TAG);
+ const text=t('line',{g:fmt(g),r:R.r,t:R.t});
+ $('#shareX').href='https://twitter.com/intent/tweet?text='+encodeURIComponent(text)+'&url='+encodeURIComponent(GAME_URL)+'&hashtags='+encodeURIComponent(t('tag'));
  $('#shareX').dataset.text=text;$('#result').classList.add('on')}
 $('#shareX').addEventListener('click',e=>{if(!shareFile||IN_FRAME||!navigator.canShare)return;let ok=false;try{ok=navigator.canShare({files:[shareFile]})}catch(err){}
- if(!ok)return;e.preventDefault();navigator.share({files:[shareFile],text:$('#shareX').dataset.text+GAME_URL+' #'+TAG}).catch(err=>{if(err&&err.name==='AbortError')return;location.href=$('#shareX').href})});
+ if(!ok)return;e.preventDefault();navigator.share({files:[shareFile],text:$('#shareX').dataset.text+GAME_URL+' #'+t('tag')}).catch(err=>{if(err&&err.name==='AbortError')return;location.href=$('#shareX').href})});
 $('#retry').onclick=()=>{$('#result').classList.remove('on');$('#readout').className='';crackC.style.transition='opacity .4s';crackC.style.opacity=0;setCam('aim');state='intro';AU.heart();later(.7,toAim)};
 
 $('#toTitle').onclick=()=>{$('#result').classList.remove('on');$('#readout').className='';crackC.style.transition='opacity .4s';crackC.style.opacity=0;
@@ -530,19 +571,19 @@ async function buildShare(frame){try{await document.fonts.ready}catch(e){}
  x.fillStyle='rgba(5,6,5,.6)';x.fillRect(0,590,1200,85);
  x.textBaseline='alphabetic';x.shadowColor='rgba(0,0,0,.7)';x.shadowBlur=24;
  x.fillStyle='#ffcc1a';x.font='30px Anton, Impact, sans-serif';x.fillText('FINGER POWER',64,92);
- x.fillStyle='#efe9de';x.font='900 44px "Noto Sans JP",sans-serif';x.fillText('フィンガーパワー',64,150);
+ x.fillStyle='#efe9de';const FF=FONT();const fit=(str,w,px,wt)=>{let z=px;x.font=wt+' '+z+'px '+FF;while(z>14&&x.measureText(str).width>w){z-=2;x.font=wt+' '+z+'px '+FF}};if(LANG==='ja'){fit(t('name'),700,44,900);x.fillText(t('name'),64,150)}
  x.font='210px Anton, Impact, sans-serif';const ns=fmt(g);x.fillText(ns,56,388);const nw=x.measureText(ns).width;x.fillStyle='#8f8a80';x.font='90px Anton, Impact, sans-serif';x.fillText('g',70+nw,388);
- if(isNew){x.fillStyle='#ffcc1a';x.font='900 30px "Noto Sans JP",sans-serif';x.fillText('自己ベスト更新',64,440)}
- x.fillStyle='#efe9de';x.font='900 50px "Noto Sans JP",sans-serif';x.fillText(R.t,64,isNew?512:470);
- x.fillStyle='#b8b2a6';x.font='700 26px "Noto Sans JP",sans-serif';x.fillText(R.c,64,isNew?556:516);
+ if(isNew){x.fillStyle='#ffcc1a';fit(t('newrec'),700,30,900);x.fillText(t('newrec'),64,440)}
+ x.fillStyle='#efe9de';fit(R.t,1072,50,900);x.fillText(R.t,64,isNew?512:470);
+ x.fillStyle='#b8b2a6';fit(R.c,1072,26,700);x.fillText(R.c,64,isNew?556:516);
  const rc={E:'#efe9de',D:'#efe9de',C:'#efe9de',B:'#d9e6ff',A:'#ffcc1a',S:'#ff9d2e',SS:'#ff5a36'}[R.r];
  x.font='250px Anton, Impact, sans-serif';x.textAlign='right';
  if(R.r==='SSS'){const lg=x.createLinearGradient(780,0,1150,0);['#ff5a36','#ffcc1a','#7dffb5','#6fb6ff','#d27dff'].forEach((cc,i)=>lg.addColorStop(i/4,cc));x.fillStyle=lg}else x.fillStyle=rc;
- x.fillText(R.r,1140,420);x.font='700 26px "Noto Sans JP",sans-serif';x.fillStyle='#b8b2a6';x.fillText('RANK',1140,150);
- x.shadowBlur=0;x.textAlign='left';x.fillStyle='#efe9de';x.font='700 24px "Noto Sans JP",sans-serif';x.fillText('#'+TAG,64,642);
+ x.fillText(R.r,1140,420);x.font='700 26px '+FF;x.fillStyle='#b8b2a6';x.fillText(t('rank'),1140,150);
+ x.shadowBlur=0;x.textAlign='left';x.fillStyle='#efe9de';x.font='700 24px '+FF;x.fillText('#'+t('tag'),64,642);
  x.textAlign='right';x.fillStyle='#8f8a80';x.font='22px Anton, Impact, sans-serif';x.fillText(GAME_URL.replace('https://',''),1140,642);x.textAlign='left';
  grain(x,1200,675,14);
- shotURL=c.toDataURL('image/png');shareFile=null;c.toBlob(b=>{if(b)shareFile=new File([b],'finger-power.png',{type:'image/png'})},'image/png');$('#shot').src=shotURL;const sv=$('#saveImg');sv.href=shotURL;sv.classList.toggle('hide',TOUCH||IN_FRAME);$('#saveHint').textContent=IN_FRAME||TOUCH?'画像は長押しで保存できます':'下のボタンから画像を保存できます'}
+ shotURL=c.toDataURL('image/png');shareFile=null;c.toBlob(b=>{if(b)shareFile=new File([b],'finger-power.png',{type:'image/png'})},'image/png');$('#shot').src=shotURL;const sv=$('#saveImg');sv.href=shotURL;sv.classList.toggle('hide',TOUCH||IN_FRAME);$('#saveHint').textContent=IN_FRAME||TOUCH?t('hold'):t('btn')}
 
 /* resize */
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);rt.setSize(Math.floor(w*PR),Math.floor(h*PR));postU.uRes.value.set(w*PR,h*PR);
