@@ -446,7 +446,7 @@ let mode=(!GAUGE_OK||(TOUCH&&!IN_FRAME&&'DeviceMotionEvent' in window))?'sensor'
 let state='title',T=0,timeScale=1,hitStop=0,slow=1,shake=0,chroma=0,flash=0,flick=1,flickT=0,excite=0,fov=50;
 const camPos=new THREE.Vector3(5,2.2,4),camLook=new THREE.Vector3(0,1.4,0),camPosT=camPos.clone(),camLookT=camLook.clone();let camK=2;
 const timers=[];const later=(s,fn)=>timers.push({at:T+s,fn});
-let strike=null,count=null,gaugePhase=0,gaugeV=0,heartT=0,pendingShot=null,shotURL='',lastResult=null;
+let shareFile=null,strike=null,count=null,gaugePhase=0,gaugeV=0,heartT=0,pendingShot=null,shotURL='',lastResult=null;
 
 function setCam(name){const portrait=innerWidth<innerHeight;
  if(name==='aim'){camPosT.set(0,1.45,portrait?3.6:3.0);camLookT.set(0,1.45,.7);camK=2.2}
@@ -516,8 +516,8 @@ function showResult(){const {g,tier}=lastResult,R=RANKS[tier];state='result';
  const text=`フィンガーパワー測定結果\n${fmt(g)} g ／ ランク${R.r}「${R.t}」\n`;
  $('#shareX').href='https://twitter.com/intent/tweet?text='+encodeURIComponent(text)+'&url='+encodeURIComponent(GAME_URL)+'&hashtags='+encodeURIComponent(TAG);
  $('#shareX').dataset.text=text;$('#result').classList.add('on')}
-$('#shareX').addEventListener('click',async e=>{if(!shotURL||IN_FRAME||!navigator.canShare)return;try{const blob=await (await fetch(shotURL)).blob();const file=new File([blob],'finger-power.png',{type:'image/png'});
- if(navigator.canShare({files:[file]})){e.preventDefault();await navigator.share({files:[file],text:$('#shareX').dataset.text+GAME_URL+' #'+TAG})}}catch(err){}});
+$('#shareX').addEventListener('click',e=>{if(!shareFile||IN_FRAME||!navigator.canShare)return;let ok=false;try{ok=navigator.canShare({files:[shareFile]})}catch(err){}
+ if(!ok)return;e.preventDefault();navigator.share({files:[shareFile],text:$('#shareX').dataset.text+GAME_URL+' #'+TAG}).catch(err=>{if(err&&err.name==='AbortError')return;location.href=$('#shareX').href})});
 $('#retry').onclick=()=>{$('#result').classList.remove('on');$('#readout').className='';crackC.style.transition='opacity .4s';crackC.style.opacity=0;setCam('aim');state='intro';AU.heart();later(.7,toAim)};
 
 $('#toTitle').onclick=()=>{$('#result').classList.remove('on');$('#readout').className='';crackC.style.transition='opacity .4s';crackC.style.opacity=0;
@@ -542,7 +542,7 @@ async function buildShare(frame){try{await document.fonts.ready}catch(e){}
  x.shadowBlur=0;x.textAlign='left';x.fillStyle='#efe9de';x.font='700 24px "Noto Sans JP",sans-serif';x.fillText('#'+TAG,64,642);
  x.textAlign='right';x.fillStyle='#8f8a80';x.font='22px Anton, Impact, sans-serif';x.fillText(GAME_URL.replace('https://',''),1140,642);x.textAlign='left';
  grain(x,1200,675,14);
- shotURL=c.toDataURL('image/png');$('#shot').src=shotURL;const sv=$('#saveImg');sv.href=shotURL;sv.classList.toggle('hide',TOUCH||IN_FRAME);$('#saveHint').textContent=IN_FRAME||TOUCH?'画像は長押しで保存できます':'下のボタンから画像を保存できます'}
+ shotURL=c.toDataURL('image/png');shareFile=null;c.toBlob(b=>{if(b)shareFile=new File([b],'finger-power.png',{type:'image/png'})},'image/png');$('#shot').src=shotURL;const sv=$('#saveImg');sv.href=shotURL;sv.classList.toggle('hide',TOUCH||IN_FRAME);$('#saveHint').textContent=IN_FRAME||TOUCH?'画像は長押しで保存できます':'下のボタンから画像を保存できます'}
 
 /* resize */
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);rt.setSize(Math.floor(w*PR),Math.floor(h*PR));postU.uRes.value.set(w*PR,h*PR);
