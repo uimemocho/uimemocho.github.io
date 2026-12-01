@@ -80,7 +80,14 @@ h1{margin:0;font-weight:900;font-size:clamp(36px,10.6vw,104px);line-height:1.02;
 #stamp.go{animation:stamp .55s cubic-bezier(.2,1.5,.3,1) forwards}
 @keyframes stamp{0%{opacity:0;transform:scale(3)}100%{opacity:1;transform:scale(1)}}
 .rk-E,.rk-D,.rk-C{color:var(--ink)}.rk-B{color:#d9e6ff}.rk-A{color:var(--acc)}.rk-S{color:#ff9d2e}.rk-SS{color:#ff5a36}
-.rk-SSS{background:linear-gradient(90deg,#ff5a36,#ffcc1a,#7dffb5,#6fb6ff,#d27dff,#ff5a36);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important;animation:rain 2s linear infinite}
+.rk-EX{color:#5ef2ff}.rk-CHAMP{color:#ff4fd8}
+.rk-SSS,.rk-OVER{background:linear-gradient(90deg,#ff5a36,#ffcc1a,#7dffb5,#6fb6ff,#d27dff,#ff5a36);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important;animation:rain 2s linear infinite}
+#unlock{position:fixed;left:0;right:0;top:40%;text-align:center;pointer-events:none;opacity:0;z-index:8;filter:drop-shadow(0 6px 20px rgba(0,0,0,.95))}
+#unlock.go{animation:unl 2.6s ease forwards}
+#unlock .a{font-family:Anton,sans-serif;font-size:clamp(30px,9vw,60px);letter-spacing:.06em;color:#5ef2ff;line-height:1.05}
+#unlock .b{font-weight:900;font-size:18px;margin-top:6px}
+#unlock .c{font-weight:700;font-size:13px;color:var(--dim);margin-top:4px;padding:0 20px}
+@keyframes unl{0%{opacity:0;transform:scale(1.6)}10%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0}}
 @keyframes rain{to{background-position:200% 0}}
 /* result */
 #result{position:fixed;left:50%;bottom:0;width:min(100%,520px);transform:translate(-50%,110%);transition:transform .5s cubic-bezier(.2,.9,.2,1);
@@ -104,8 +111,11 @@ h1{margin:0;font-weight:900;font-size:clamp(36px,10.6vw,104px);line-height:1.02;
 #toast{position:fixed;left:50%;top:max(70px,12%);transform:translateX(-50%);background:rgba(0,0,0,.8);border:1px solid var(--line);padding:10px 16px;border-radius:4px;font-size:13px;font-weight:700;opacity:0;transition:opacity .3s;pointer-events:none;width:max-content;max-width:88vw;text-align:center}
 #toast.on{opacity:1}
 #flash{position:fixed;inset:0;background:#fff8ea;opacity:0;pointer-events:none;mix-blend-mode:screen}
-#dbg{position:fixed;right:8px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:4px;z-index:9}
-#dbg button{background:rgba(0,0,0,.7);border:1px solid #444;color:#ccc;font-size:11px;min-height:30px;padding:0 8px;border-radius:3px}
+#dbgWrap{position:fixed;top:calc(max(16px,env(safe-area-inset-top)) + 46px);right:max(16px,env(safe-area-inset-right));z-index:30}
+#dbgBtn{min-height:32px;padding:0 12px;border:1px dashed #6a6a60;border-radius:999px;background:rgba(0,0,0,.6);color:#bdb8ad;font:700 11px/1 sans-serif;letter-spacing:.08em;float:right}
+#dbg{clear:both;position:absolute;right:0;top:40px;width:228px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:7px;background:rgba(9,10,9,.95);border:1px dashed #555;border-radius:6px}
+#dbg.hide{display:none}
+#dbg button{min-height:36px;background:#141513;border:1px solid #3a3a35;color:#d8d3c8;font:700 12px/1 sans-serif;border-radius:3px}
 #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg);font-family:Anton,sans-serif;letter-spacing:.3em;color:var(--dim);z-index:20;transition:opacity .5s}
 .langWrap{position:absolute;top:max(16px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));z-index:5}
 #langBtn{display:flex;align-items:center;gap:7px;color:var(--ink);min-height:38px;padding:0 14px}
@@ -154,6 +164,7 @@ html[lang=zh-Hant]{--f:"Noto Sans TC","PingFang TC",system-ui,sans-serif}
 <div id="tapzone"></div>
 
 <div id="boom"></div>
+<div id="unlock"><div class="a">NEW RANK UNLOCKED</div><div class="b" id="unl1"></div><div class="c" id="unl2"></div></div>
 <div id="readout"><span id="num">0</span><span class="u">g</span><span id="newrec" data-i18n="newrec">自己ベスト更新</span><span id="stamp"></span></div>
 
 <section id="result">
@@ -181,7 +192,7 @@ html[lang=zh-Hant]{--f:"Noto Sans TC","PingFang TC",system-ui,sans-serif}
 const $=s=>document.querySelector(s);
 const GAME_URL='https://uimemocho.github.io/apps/finger-power/';
 const PUBLIC=location.hostname==='uimemocho.github.io';
-const DEBUG=!PUBLIC&&/debug/.test(location.hash+location.search);
+const DEBUG=!PUBLIC;
 const IN_FRAME=(()=>{try{return window.self!==window.top}catch(e){return true}})();
 const GAUGE_OK=!PUBLIC;
 const TOUCH=('ontouchstart' in window)||navigator.maxTouchPoints>0;
@@ -193,28 +204,31 @@ const RANKS=[
  {r:'A',min:2400,t:'指先の喧嘩屋',c:'その一本で、場の空気が変わった。',w:'ドゴォッ!!'},
  {r:'S',min:3400,t:'鋼鉄の人差し指',c:'測定器が悲鳴を上げている。',w:'ズドォン!!'},
  {r:'SS',min:5400,t:'測定器クラッシャー',c:'修理代は、店主の奢りだそうだ。',w:'ゴガァン!!!'},
- {r:'SSS',min:9000,t:'人差し指の神話',c:'今夜、この地下で伝説が生まれた。',w:'ドッゴォォン!!!'}
+ {r:'SSS',min:9000,t:'人差し指の神話',c:'今夜、この地下で伝説が生まれた。',w:'ドッゴォォン!!!'},
+ {r:'EX',min:100000,t:'',c:'',w:''},
+ {r:'CHAMP',min:200000,t:'',c:'',w:''},
+ {r:'OVER',min:500000,t:'',c:'',w:''}
 ];
 const LANG_LIST=[['ja','日本語'],['en','English'],['zh-Hans','简体中文'],['zh-Hant','繁體中文'],['ko','한국어'],['fr','Français'],['de','Deutsch'],['ru','Русский'],['it','Italiano']];
 const I18N={
 ja:{name:'フィンガーパワー',start:'測定する',best:'自己ベスト',prompt:'叩け',promptSub:'画面のどこでも、指一本で',how1:'スマホを片手で持ち、',how2:'人差し指で思い切り叩け。',how3:'落とさないよう、ほどほどに。',gauge:'針が右端に来た瞬間に叩け。',newrec:'自己ベスト更新',share:'Xに投稿',retry:'もう一発',toTitle:'タイトルへ',save:'画像を保存',hold:'画像は長押しで保存できます',btn:'下のボタンから画像を保存できます',noSensor:'加速度センサーが使えません。スマホで開いて、センサーを許可してください',fallback:'センサーが取得できないため、ゲージ判定で測ります',line:'フィンガーパワー測定結果\n{g} g ／ ランク{r}「{t}」\n',rank:'RANK',alt:'シェア用の結果画像',modeS:'センサー判定',modeG:'ゲージ判定',tag:'フィンガーパワー',
- ranks:[['押しただけ','指先に、まだ迷いがある。','ぺちっ'],['呼び鈴係','ピンポンは鳴る。それだけだ。','トンッ'],['ノック職人','扉の向こうの誰かが、振り返った。','ドンッ'],['地下の新人','観客が、こっちを見始めた。','ドゴッ!'],['指先の喧嘩屋','その一本で、場の空気が変わった。','ドゴォッ!!'],['鋼鉄の人差し指','測定器が悲鳴を上げている。','ズドォン!!'],['測定器クラッシャー','修理代は、店主の奢りだそうだ。','ゴガァン!!!'],['人差し指の神話','今夜、この地下で伝説が生まれた。','ドッゴォォン!!!']]},
+ unl1:"上位ランク解放",unl2:"EX・CHAMP・OVER に挑戦できるようになった", ranks:[['押しただけ','指先に、まだ迷いがある。','ぺちっ'],['呼び鈴係','ピンポンは鳴る。それだけだ。','トンッ'],['ノック職人','扉の向こうの誰かが、振り返った。','ドンッ'],['地下の新人','観客が、こっちを見始めた。','ドゴッ!'],['指先の喧嘩屋','その一本で、場の空気が変わった。','ドゴォッ!!'],['鋼鉄の人差し指','測定器が悲鳴を上げている。','ズドォン!!'],['測定器クラッシャー','修理代は、店主の奢りだそうだ。','ゴガァン!!!'],['人差し指の神話','今夜、この地下で伝説が生まれた。','ドッゴォォン!!!'],["規格外の人差し指", "測定器の想定を、指一本で超えた。", "ズガガァン!!!!"],["地下最強の人差し指", "観客全員が、その指にひれ伏した。", "ドガガガァン!!!!"],["測定限界突破", "もう、この機械では測れない。", "ゴゴゴゴォォン!!!!"]]},
 en:{name:'FINGER POWER',start:'MEASURE',best:'Best',prompt:'STRIKE',promptSub:'Anywhere on the screen, one finger',how1:'Hold your phone in one hand,',how2:'strike hard with your index finger.',how3:"Don't drop it. Easy does it.",gauge:'Strike when the needle hits the right end.',newrec:'NEW BEST',share:'Post on X',retry:'One more',toTitle:'Title',save:'Save image',hold:'Long-press the image to save it',btn:'Save the image with the button below',noSensor:'Motion sensor unavailable. Open this on a phone and allow motion access.',fallback:'No sensor data, measuring in gauge mode.',line:'FINGER POWER result\n{g} g / Rank {r} "{t}"\n',rank:'RANK',alt:'Result image for sharing',modeS:'Sensor',modeG:'Gauge',tag:'FingerPower',
- ranks:[['Just a Poke','There is still doubt in that fingertip.','tap.'],['Doorbell Ringer','The bell rings. That is all.','THUD'],['Knock Artisan','Someone behind the door turned around.','BAM!'],['Underground Rookie','The crowd starts to look your way.','WHAM!'],['Fingertip Brawler','One finger, and the room went quiet.','SLAM!!'],['Steel Index Finger','The machine is screaming.','KABOOM!!'],['Machine Crusher','The owner says repairs are on the house.','KRABOOM!!!'],['Legend of the Index Finger','Tonight, a legend was born underground.','MEGABOOM!!!']]},
+ unl1:"Higher ranks unlocked",unl2:"EX, CHAMP and OVER are now in play", ranks:[['Just a Poke','There is still doubt in that fingertip.','tap.'],['Doorbell Ringer','The bell rings. That is all.','THUD'],['Knock Artisan','Someone behind the door turned around.','BAM!'],['Underground Rookie','The crowd starts to look your way.','WHAM!'],['Fingertip Brawler','One finger, and the room went quiet.','SLAM!!'],['Steel Index Finger','The machine is screaming.','KABOOM!!'],['Machine Crusher','The owner says repairs are on the house.','KRABOOM!!!'],['Legend of the Index Finger','Tonight, a legend was born underground.','MEGABOOM!!!'],["Off the Charts", "One finger went beyond what the machine was built for.", "KRAKABOOM!!!!"],["Underground Champion", "The whole crowd bowed to that finger.", "DOOOOOM!!!!"],["Beyond Measurement", "This machine can no longer measure you.", "OVERLOAD!!!!"]]},
 'zh-Hans':{name:'FINGER POWER',start:'开始测量',best:'个人最佳',prompt:'敲！',promptSub:'屏幕任意位置，一根手指',how1:'单手握住手机，',how2:'用食指狠狠敲下去。',how3:'别把手机摔了，悠着点。',gauge:'指针到达右端的瞬间敲下。',newrec:'刷新个人最佳',share:'发布到X',retry:'再来一发',toTitle:'返回标题',save:'保存图片',hold:'长按图片即可保存',btn:'可用下方按钮保存图片',noSensor:'无法使用加速度传感器。请用手机打开并允许传感器权限',fallback:'无法获取传感器数据，改用仪表判定',line:'FINGER POWER 测量结果\n{g} g / 等级{r}「{t}」\n',rank:'等级',alt:'用于分享的结果图片',modeS:'传感器',modeG:'仪表',tag:'FingerPower',
- ranks:[['只是碰了一下','指尖还带着犹豫。','啪'],['门铃担当','门铃响了，仅此而已。','咚'],['敲门匠人','门后的人回头了。','咚！'],['地下新人','观众开始注意你了。','砰！'],['指尖斗士','一根手指，改变了全场气氛。','轰！！'],['钢铁食指','测量机在惨叫。','轰隆！！'],['测量机粉碎者','修理费，老板请客。','轰隆隆！！！'],['食指神话','今夜，地下诞生了传说。','轰——隆！！！']]},
+ unl1:"解锁更高等级",unl2:"现在可以挑战 EX・CHAMP・OVER", ranks:[['只是碰了一下','指尖还带着犹豫。','啪'],['门铃担当','门铃响了，仅此而已。','咚'],['敲门匠人','门后的人回头了。','咚！'],['地下新人','观众开始注意你了。','砰！'],['指尖斗士','一根手指，改变了全场气氛。','轰！！'],['钢铁食指','测量机在惨叫。','轰隆！！'],['测量机粉碎者','修理费，老板请客。','轰隆隆！！！'],['食指神话','今夜，地下诞生了传说。','轰——隆！！！'],["超出规格的食指", "一根手指超越了测量机的设计极限。", "轰轰轰！！！！"],["地下最强食指", "全场观众都向那根手指低头。", "轰隆隆隆！！！！"],["突破测量极限", "这台机器已经测不出你了。", "轰——————！！！！"]]},
 'zh-Hant':{name:'FINGER POWER',start:'開始測量',best:'個人最佳',prompt:'敲！',promptSub:'螢幕任意位置，一根手指',how1:'單手握住手機，',how2:'用食指狠狠敲下去。',how3:'別把手機摔了，悠著點。',gauge:'指針到達右端的瞬間敲下。',newrec:'刷新個人最佳',share:'發布到X',retry:'再來一發',toTitle:'返回標題',save:'儲存圖片',hold:'長按圖片即可儲存',btn:'可用下方按鈕儲存圖片',noSensor:'無法使用加速度感測器。請用手機開啟並允許感測器權限',fallback:'無法取得感測器資料，改用儀表判定',line:'FINGER POWER 測量結果\n{g} g / 等級{r}「{t}」\n',rank:'等級',alt:'用於分享的結果圖片',modeS:'感測器',modeG:'儀表',tag:'FingerPower',
- ranks:[['只是碰了一下','指尖還帶著猶豫。','啪'],['門鈴擔當','門鈴響了，僅此而已。','咚'],['敲門匠人','門後的人回頭了。','咚！'],['地下新人','觀眾開始注意你了。','砰！'],['指尖鬥士','一根手指，改變了全場氣氛。','轟！！'],['鋼鐵食指','測量機在慘叫。','轟隆！！'],['測量機粉碎者','修理費，老闆請客。','轟隆隆！！！'],['食指神話','今夜，地下誕生了傳說。','轟——隆！！！']]},
+ unl1:"解鎖更高等級",unl2:"現在可以挑戰 EX・CHAMP・OVER", ranks:[['只是碰了一下','指尖還帶著猶豫。','啪'],['門鈴擔當','門鈴響了，僅此而已。','咚'],['敲門匠人','門後的人回頭了。','咚！'],['地下新人','觀眾開始注意你了。','砰！'],['指尖鬥士','一根手指，改變了全場氣氛。','轟！！'],['鋼鐵食指','測量機在慘叫。','轟隆！！'],['測量機粉碎者','修理費，老闆請客。','轟隆隆！！！'],['食指神話','今夜，地下誕生了傳說。','轟——隆！！！'],["超出規格的食指", "一根手指超越了測量機的設計極限。", "轟轟轟！！！！"],["地下最強食指", "全場觀眾都向那根手指低頭。", "轟隆隆隆！！！！"],["突破測量極限", "這台機器已經測不出你了。", "轟——————！！！！"]]},
 ko:{name:'FINGER POWER',start:'측정하기',best:'최고 기록',prompt:'쳐라',promptSub:'화면 어디든, 손가락 하나로',how1:'한 손으로 폰을 들고',how2:'검지로 힘껏 쳐라.',how3:'떨어뜨리지 않게, 적당히.',gauge:'바늘이 오른쪽 끝에 닿는 순간 쳐라.',newrec:'최고 기록 갱신',share:'X에 게시',retry:'한 번 더',toTitle:'타이틀로',save:'이미지 저장',hold:'이미지를 길게 눌러 저장하세요',btn:'아래 버튼으로 이미지를 저장하세요',noSensor:'가속도 센서를 사용할 수 없습니다. 스마트폰에서 열고 센서를 허용해 주세요',fallback:'센서를 읽을 수 없어 게이지 판정으로 측정합니다',line:'FINGER POWER 측정 결과\n{g} g / 랭크 {r}「{t}」\n',rank:'랭크',alt:'공유용 결과 이미지',modeS:'센서',modeG:'게이지',tag:'FingerPower',
- ranks:[['살짝 눌렀을 뿐','손끝에 아직 망설임이 있다.','톡'],['초인종 담당','벨은 울린다. 그뿐이다.','쿵'],['노크 장인','문 너머의 누군가가 돌아봤다.','쾅!'],['지하의 신인','관객이 이쪽을 보기 시작했다.','콰앙!'],['손끝의 싸움꾼','손가락 하나로 분위기가 바뀌었다.','콰광!!'],['강철 검지','측정기가 비명을 지르고 있다.','콰쾅!!'],['측정기 파괴자','수리비는 사장님이 쏜대.','콰과광!!!'],['검지의 신화','오늘 밤, 이 지하에서 전설이 태어났다.','콰콰쾅!!!']]},
+ unl1:"상위 랭크 해금",unl2:"이제 EX・CHAMP・OVER에 도전할 수 있다", ranks:[['살짝 눌렀을 뿐','손끝에 아직 망설임이 있다.','톡'],['초인종 담당','벨은 울린다. 그뿐이다.','쿵'],['노크 장인','문 너머의 누군가가 돌아봤다.','쾅!'],['지하의 신인','관객이 이쪽을 보기 시작했다.','콰앙!'],['손끝의 싸움꾼','손가락 하나로 분위기가 바뀌었다.','콰광!!'],['강철 검지','측정기가 비명을 지르고 있다.','콰쾅!!'],['측정기 파괴자','수리비는 사장님이 쏜대.','콰과광!!!'],['검지의 신화','오늘 밤, 이 지하에서 전설이 태어났다.','콰콰쾅!!!'],["규격 외의 검지", "손가락 하나로 측정기의 한계를 넘었다.", "콰과과광!!!!"],["지하 최강의 검지", "관객 전원이 그 손가락 앞에 엎드렸다.", "쿠과과광!!!!"],["측정 한계 돌파", "이제 이 기계로는 잴 수 없다.", "쿠구구궁!!!!"]]},
 fr:{name:'FINGER POWER',start:'MESURER',best:'Record',prompt:'FRAPPE',promptSub:"N'importe où sur l'écran, avec un doigt",how1:"Tiens ton téléphone d'une main,",how2:"frappe fort avec l'index.",how3:'Ne le fais pas tomber. Avec modération.',gauge:"Frappe quand l'aiguille touche le bord droit.",newrec:'NOUVEAU RECORD',share:'Publier sur X',retry:'Encore un',toTitle:'Titre',save:"Enregistrer l'image",hold:"Appui long sur l'image pour l'enregistrer",btn:"Enregistre l'image avec le bouton ci-dessous",noSensor:"Capteur de mouvement indisponible. Ouvre la page sur un téléphone et autorise l'accès.",fallback:'Pas de données du capteur : mesure en mode jauge.',line:'Résultat FINGER POWER\n{g} g / Rang {r} « {t} »\n',rank:'RANG',alt:'Image du résultat à partager',modeS:'Capteur',modeG:'Jauge',tag:'FingerPower',
- ranks:[['Simple effleurement','Il reste du doute au bout de ce doigt.','tac'],['Sonneur de porte','La sonnette sonne. Rien de plus.','TOC'],['Artisan du toc-toc',"Quelqu'un derrière la porte s'est retourné.",'BAM !'],['Recrue du sous-sol','La foule commence à te regarder.','VLAN !'],['Bagarreur du bout des doigts',"Un seul doigt, et l'ambiance a changé.",'BOUM !!'],["Index d'acier",'La machine hurle.','KABOUM !!'],['Broyeur de machines','Le patron offre la réparation.','KRABOUM !!!'],["La légende de l'index",'Ce soir, une légende est née sous terre.','MÉGABOUM !!!']]},
+ unl1:"Rangs supérieurs débloqués",unl2:"EX, CHAMP et OVER sont désormais accessibles", ranks:[['Simple effleurement','Il reste du doute au bout de ce doigt.','tac'],['Sonneur de porte','La sonnette sonne. Rien de plus.','TOC'],['Artisan du toc-toc',"Quelqu'un derrière la porte s'est retourné.",'BAM !'],['Recrue du sous-sol','La foule commence à te regarder.','VLAN !'],['Bagarreur du bout des doigts',"Un seul doigt, et l'ambiance a changé.",'BOUM !!'],["Index d'acier",'La machine hurle.','KABOUM !!'],['Broyeur de machines','Le patron offre la réparation.','KRABOUM !!!'],["La légende de l'index",'Ce soir, une légende est née sous terre.','MÉGABOUM !!!'],["Hors normes", "Un seul doigt a dépassé les limites de la machine.", "KRAKABOUM !!!!"],["Champion du sous-sol", "Toute la foule s'est inclinée devant ce doigt.", "BRAOUM !!!!"],["Au-delà de la mesure", "Cette machine ne peut plus te mesurer.", "SURCHARGE !!!!"]]},
 de:{name:'FINGER POWER',start:'MESSEN',best:'Bestwert',prompt:'SCHLAG ZU',promptSub:'Irgendwo auf dem Bildschirm, mit einem Finger',how1:'Halte das Handy in einer Hand,',how2:'schlag fest mit dem Zeigefinger zu.',how3:'Nicht fallen lassen. Mit Maß.',gauge:'Schlag zu, wenn die Nadel rechts anschlägt.',newrec:'NEUER BESTWERT',share:'Auf X posten',retry:'Noch einmal',toTitle:'Titel',save:'Bild speichern',hold:'Bild lange drücken, um es zu speichern',btn:'Bild über den Button unten speichern',noSensor:'Bewegungssensor nicht verfügbar. Auf dem Smartphone öffnen und Zugriff erlauben.',fallback:'Keine Sensordaten, Messung im Anzeigemodus.',line:'FINGER POWER Ergebnis\n{g} g / Rang {r} „{t}“\n',rank:'RANG',alt:'Ergebnisbild zum Teilen',modeS:'Sensor',modeG:'Anzeige',tag:'FingerPower',
- ranks:[['Nur angetippt','Da ist noch Zögern in der Fingerspitze.','tipp'],['Klingeldrücker','Die Klingel klingelt. Mehr nicht.','TOCK'],['Klopfmeister','Jemand hinter der Tür hat sich umgedreht.','BUMM!'],['Kellerneuling','Das Publikum wird aufmerksam.','WUMM!'],['Fingerspitzen-Raufbold','Ein Finger, und die Stimmung kippte.','KRACH!!'],['Stählerner Zeigefinger','Das Messgerät schreit.','KABUMM!!'],['Maschinenbrecher','Die Reparatur geht aufs Haus.','KRAWUMM!!!'],['Legende des Zeigefingers','Heute Nacht wurde im Untergrund eine Legende geboren.','MEGAWUMM!!!']]},
+ unl1:"Höhere Ränge freigeschaltet",unl2:"EX, CHAMP und OVER sind jetzt erreichbar", ranks:[['Nur angetippt','Da ist noch Zögern in der Fingerspitze.','tipp'],['Klingeldrücker','Die Klingel klingelt. Mehr nicht.','TOCK'],['Klopfmeister','Jemand hinter der Tür hat sich umgedreht.','BUMM!'],['Kellerneuling','Das Publikum wird aufmerksam.','WUMM!'],['Fingerspitzen-Raufbold','Ein Finger, und die Stimmung kippte.','KRACH!!'],['Stählerner Zeigefinger','Das Messgerät schreit.','KABUMM!!'],['Maschinenbrecher','Die Reparatur geht aufs Haus.','KRAWUMM!!!'],['Legende des Zeigefingers','Heute Nacht wurde im Untergrund eine Legende geboren.','MEGAWUMM!!!'],["Außer Konkurrenz", "Ein Finger hat die Grenzen der Maschine gesprengt.", "KRAKAWUMM!!!!"],["Champion des Untergrunds", "Das ganze Publikum verneigt sich vor diesem Finger.", "BRAWUMM!!!!"],["Jenseits der Messung", "Diese Maschine kann dich nicht mehr messen.", "ÜBERLAST!!!!"]]},
 ru:{name:'FINGER POWER',start:'ИЗМЕРИТЬ',best:'Рекорд',prompt:'БЕЙ',promptSub:'В любом месте экрана, одним пальцем',how1:'Держи телефон одной рукой',how2:'и бей указательным пальцем изо всех сил.',how3:'Не урони. Без фанатизма.',gauge:'Бей, когда стрелка дойдёт до правого края.',newrec:'НОВЫЙ РЕКОРД',share:'Опубликовать в X',retry:'Ещё раз',toTitle:'В меню',save:'Сохранить изображение',hold:'Нажми и удерживай изображение, чтобы сохранить',btn:'Сохрани изображение кнопкой ниже',noSensor:'Датчик движения недоступен. Открой на телефоне и разреши доступ.',fallback:'Нет данных датчика, измерение по шкале.',line:'Результат FINGER POWER\n{g} g / Ранг {r} «{t}»\n',rank:'РАНГ',alt:'Изображение результата для публикации',modeS:'Датчик',modeG:'Шкала',tag:'FingerPower',
- ranks:[['Просто коснулся','В кончике пальца ещё сомнение.','тык'],['Звонарь у двери','Звонок звенит. И всё.','ТУК'],['Мастер стука','Кто-то за дверью обернулся.','БАМ!'],['Новичок подвала','Публика начинает смотреть на тебя.','БАХ!'],['Драчун кончиком пальца','Один палец, и атмосфера изменилась.','БУМ!!'],['Стальной указательный','Измеритель кричит.','БАБАХ!!'],['Крушитель автоматов','Ремонт за счёт заведения.','КРАБУМ!!!'],['Легенда указательного пальца','Этой ночью в подвале родилась легенда.','МЕГАБУМ!!!']]},
+ unl1:"Открыты высшие ранги",unl2:"Теперь доступны EX, CHAMP и OVER", ranks:[['Просто коснулся','В кончике пальца ещё сомнение.','тык'],['Звонарь у двери','Звонок звенит. И всё.','ТУК'],['Мастер стука','Кто-то за дверью обернулся.','БАМ!'],['Новичок подвала','Публика начинает смотреть на тебя.','БАХ!'],['Драчун кончиком пальца','Один палец, и атмосфера изменилась.','БУМ!!'],['Стальной указательный','Измеритель кричит.','БАБАХ!!'],['Крушитель автоматов','Ремонт за счёт заведения.','КРАБУМ!!!'],['Легенда указательного пальца','Этой ночью в подвале родилась легенда.','МЕГАБУМ!!!'],["Вне всяких норм", "Один палец превзошёл пределы автомата.", "КРАКАБУМ!!!!"],["Чемпион подвала", "Вся публика склонилась перед этим пальцем.", "БРАБУМ!!!!"],["За гранью измерений", "Этот автомат больше не может тебя измерить.", "ПЕРЕГРУЗ!!!!"]]},
 it:{name:'FINGER POWER',start:'MISURA',best:'Record',prompt:'COLPISCI',promptSub:'Ovunque sullo schermo, con un dito',how1:'Tieni il telefono con una mano,',how2:"colpisci forte con l'indice.",how3:'Non farlo cadere. Con moderazione.',gauge:"Colpisci quando l'ago tocca il bordo destro.",newrec:'NUOVO RECORD',share:'Pubblica su X',retry:'Ancora uno',toTitle:'Titolo',save:'Salva immagine',hold:"Tieni premuto sull'immagine per salvarla",btn:"Salva l'immagine con il pulsante qui sotto",noSensor:"Sensore di movimento non disponibile. Apri su uno smartphone e consenti l'accesso.",fallback:'Nessun dato dal sensore: misura in modalità indicatore.',line:'Risultato FINGER POWER\n{g} g / Rango {r} «{t}»\n',rank:'RANGO',alt:'Immagine del risultato da condividere',modeS:'Sensore',modeG:'Indicatore',tag:'FingerPower',
- ranks:[['Solo un tocco',"C'è ancora esitazione in quel dito.",'tic'],['Suonacampanelli','Il campanello suona. Tutto qui.','TOC'],['Artigiano del bussare','Qualcuno dietro la porta si è voltato.','BAM!'],['Recluta del sotterraneo','Il pubblico inizia a guardarti.','SBAM!'],['Attaccabrighe del polpastrello',"Un dito solo, e l'atmosfera è cambiata.",'BUM!!'],["Indice d'acciaio",'La macchina sta urlando.','KABUM!!'],['Distruttore di macchine','La riparazione la offre il proprietario.','KRABUM!!!'],["La leggenda dell'indice",'Stanotte, nel sotterraneo, è nata una leggenda.','MEGABUM!!!']]}
+ unl1:"Ranghi superiori sbloccati",unl2:"Ora puoi puntare a EX, CHAMP e OVER", ranks:[['Solo un tocco',"C'è ancora esitazione in quel dito.",'tic'],['Suonacampanelli','Il campanello suona. Tutto qui.','TOC'],['Artigiano del bussare','Qualcuno dietro la porta si è voltato.','BAM!'],['Recluta del sotterraneo','Il pubblico inizia a guardarti.','SBAM!'],['Attaccabrighe del polpastrello',"Un dito solo, e l'atmosfera è cambiata.",'BUM!!'],["Indice d'acciaio",'La macchina sta urlando.','KABUM!!'],['Distruttore di macchine','La riparazione la offre il proprietario.','KRABUM!!!'],["La leggenda dell'indice",'Stanotte, nel sotterraneo, è nata una leggenda.','MEGABUM!!!'],["Fuori scala", "Un dito solo ha superato i limiti della macchina.", "KRAKABUM!!!!"],["Campione del sotterraneo", "Tutto il pubblico si è inchinato a quel dito.", "BRABUM!!!!"],["Oltre la misura", "Questa macchina non può più misurarti.", "SOVRACCARICO!!!!"]]}
 };
 let LANG=(()=>{try{const s=localStorage.getItem('fp_lang');if(s&&I18N[s])return s}catch(e){}const n=(navigator.language||'en').toLowerCase();if(n.startsWith('zh'))return /tw|hk|mo|hant/.test(n)?'zh-Hant':'zh-Hans';for(const [c] of LANG_LIST)if(n.startsWith(c.toLowerCase()))return c;return 'en'})();
 const t=(k,v)=>{let s=(I18N[LANG]||I18N.en)[k];if(s==null)s=I18N.ja[k]||k;if(v)for(const a in v)s=s.split('{'+a+'}').join(v[a]);return s};
@@ -223,7 +237,8 @@ function applyLang(){document.documentElement.lang=LANG;const L=I18N[LANG];RANKS
  document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=t(el.dataset.i18n));$('#tName').textContent=t('name');$('#tSub').classList.toggle('hide',LANG!=='ja');$('#tName').classList.toggle('latin',LANG!=='ja');
  $('#shot').alt=t('alt');const lb=$('#langBtn .lbl');if(lb)lb.textContent=LANG_LIST.find(l=>l[0]===LANG)[1];document.querySelectorAll('#langPanel button').forEach(b=>b.classList.toggle('on',b.dataset.l===LANG));if(langReady)setMode(mode)}
 let langReady=false;
-const rankOf=g=>{let i=0;RANKS.forEach((r,k)=>{if(g>=r.min)i=k});return i};
+let unlocked=false;try{unlocked=localStorage.getItem('fp_unlock')==='1'}catch(e){}
+const rankOf=g=>{let i=0;RANKS.forEach((r,k)=>{if(g>=r.min)i=k});return unlocked?i:Math.min(i,7)};
 const fmt=n=>Math.round(n).toLocaleString('en-US');
 const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t, rnd=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
 const easeOut=t=>1-Math.pow(1-t,3), easeIn=t=>t*t*t, easeExpo=t=>t>=1?1:1-Math.pow(2,-10*t);
@@ -380,7 +395,7 @@ box(1.4,2.3,.8,metal,0,1.37,0);
 // front decal panel
 {const [c,x]=cvs(512,840);x.fillStyle='#1e201e';x.fillRect(0,0,512,840);const g=x.createLinearGradient(0,0,512,0);g.addColorStop(0,'rgba(255,255,255,.05)');g.addColorStop(.5,'rgba(255,255,255,0)');g.addColorStop(1,'rgba(0,0,0,.2)');x.fillStyle=g;x.fillRect(0,0,512,840);
  x.fillStyle='#0c0d0c';for(let i=0;i<26;i++){x.beginPath();x.arc(26+(i%2)*460,30+Math.floor(i/2)*60,6,0,7);x.fill()}
- x.fillStyle='#d9a90f';x.fillRect(40,612,432,6);x.fillStyle='rgba(235,230,215,.75)';x.font='700 26px sans-serif';x.textAlign='center';x.fillText('MAX 99999 g',256,660);x.font='700 18px sans-serif';x.fillText('ONE FINGER  ONE STRIKE',256,694);
+ x.fillStyle='#d9a90f';x.fillRect(40,612,432,6);x.fillStyle='rgba(235,230,215,.75)';x.font='700 26px sans-serif';x.textAlign='center';x.fillText('MAX 999999 g',256,660);x.font='700 18px sans-serif';x.fillText('ONE FINGER  ONE STRIKE',256,694);
  x.fillStyle='#0a0a0a';x.fillRect(206,730,100,40);x.fillStyle='#333';x.fillRect(250,740,12,20);x.fillStyle='rgba(235,230,215,.6)';x.font='700 14px sans-serif';x.fillText('INSERT COIN',256,795);
  // speaker grille left
  x.fillStyle='#090909';for(let r=0;r<7;r++)for(let k=0;k<7;k++){const dx=(k-3)*14,dy=(r-3)*14;if(dx*dx+dy*dy<52*52){x.beginPath();x.arc(108+dx,440+dy,4.2,0,7);x.fill()}}
@@ -403,23 +418,26 @@ function seg(x,s,x0,y0,len,t,vert){const g=3;x.beginPath();if(!vert){x.moveTo(x0
  else{x.moveTo(x0,y0+g);x.lineTo(x0+t/2,y0+g+t/2);x.lineTo(x0+t/2,y0+len-g-t/2);x.lineTo(x0,y0+len-g);x.lineTo(x0-t/2,y0+len-g-t/2);x.lineTo(x0-t/2,y0+g+t/2)}x.closePath();x.fill()}
 function digit(x,ch,px,py,w,h,t,on,off){const s=SEG[ch]||'';const L={a:[px,py,w,0],g:[px,py+h/2,w,0],d:[px,py+h,w,0],f:[px,py,h/2,1],b:[px+w,py,h/2,1],e:[px,py+h/2,h/2,1],c:[px+w,py+h/2,h/2,1]};
  for(const k in L){const v=L[k];x.fillStyle=s.includes(k)?on:off;x.shadowBlur=s.includes(k)?18:0;seg(x,0,v[0],v[1],v[2],t,v[3])}}
-let ledStr='-----',ledBright=1;
+let ledStr='------',ledBright=1;
 function drawLED(str=ledStr,br=ledBright){ledStr=str;const x=ledX;x.setTransform(1,0,0,1,0,0);x.fillStyle='#120302';x.fillRect(0,0,640,200);
  x.setTransform(1,0,-.09,1,14,0);x.shadowColor='rgba(255,40,20,.95)';const on=`rgba(255,${50+br*30|0},${30+br*10|0},${clamp(br,0,1)})`,off='rgba(90,12,8,.35)';
- const s=str.padStart(5,' ').slice(-5);for(let i=0;i<5;i++)digit(x,s[i],40+i*98,36,62,124,15,on,off);
- x.shadowBlur=14;x.fillStyle=on;x.font='bold 74px "Arial Black",sans-serif';x.fillText('g',538,158);x.shadowBlur=0;x.setTransform(1,0,0,1,0,0);
+ const s=str.padStart(6,' ').slice(-6);for(let i=0;i<6;i++)digit(x,s[i],26+i*84,36,54,124,13,on,off);
+ x.shadowBlur=14;x.fillStyle=on;x.font='bold 74px "Arial Black",sans-serif';x.fillText('g',548,158);x.shadowBlur=0;x.setTransform(1,0,0,1,0,0);
  x.fillStyle='rgba(255,255,255,.04)';x.fillRect(0,0,640,70);ledTex.needsUpdate=true}
 drawLED();
 const ledMesh=new THREE.Mesh(new THREE.PlaneGeometry(1.06,.33),new THREE.MeshBasicMaterial({map:ledTex}));ledMesh.position.set(0,2.06,.472);M.add(ledMesh);
 const ledGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xff3018,transparent:true,opacity:.0,blending:THREE.AdditiveBlending,depthWrite:false}));ledGlow.scale.set(2.2,1,1);ledGlow.position.set(0,2.06,.55);M.add(ledGlow);
 // rank lamps
-const [lampC,lampX]=cvs(128,512);const lampTex=new THREE.CanvasTexture(lampC);let lampLv=-1;
-function drawLamps(lv=lampLv){lampLv=lv;const x=lampX;x.fillStyle='#0b0b0b';x.fillRect(0,0,128,512);x.textAlign='center';x.textBaseline='middle';
- for(let i=0;i<8;i++){const y=480-i*62,on=i<=lv;x.fillStyle=on?(i>=7?'#ffffff':i>=5?'#ff7a2e':i>=4?'#ffcc1a':'#ffe9c0'):'#1c1b18';x.shadowColor=x.fillStyle;x.shadowBlur=on?22:0;x.fillRect(14,y-24,100,48);
-  x.shadowBlur=0;x.fillStyle=on?'#120c02':'#4a463e';x.font='40px Anton, Impact, sans-serif';x.fillText(RANKS[i].r,64,y+2)}lampTex.needsUpdate=true}
+const [lampC,lampX]=cvs(128,704);const lampTex=new THREE.CanvasTexture(lampC);let lampLv=-1,lampHue=0;
+function drawLamps(lv=lampLv){lampLv=lv;const x=lampX;x.fillStyle='#0b0b0b';x.fillRect(0,0,128,704);x.textAlign='center';x.textBaseline='middle';
+ const LC=['#ffe9c0','#ffe9c0','#ffe9c0','#ffe9c0','#ffcc1a','#ff7a2e','#ff7a2e','#ffffff','#5ef2ff','#ff4fd8','#ffffff'];
+ for(let i=0;i<11;i++){const y=672-i*63,on=i<=lv,lock=i>7&&!unlocked;x.fillStyle=on?LC[i]:lock?'#100f0d':'#1c1b18';x.shadowColor=x.fillStyle;x.shadowBlur=on?22:0;
+  if(on&&i===10){const g=x.createLinearGradient(14,0,114,0),R7=['#ff3b30','#ff9500','#ffcc00','#34c759','#32ade6','#3a5bff','#af52de'],o=lampHue%1;for(let k=0;k<=7;k++){g.addColorStop(k/7,R7[(k+Math.floor(o*7))%7])}x.fillStyle=g;x.shadowColor='#ffffff'}
+  x.fillRect(14,y-25,100,50);
+  x.shadowBlur=0;x.fillStyle=on?'#120c02':lock?'#2c2a26':'#4a463e';const lb=lock?'?':RANKS[i].r;x.font=(lb.length>3?28:40)+'px Anton, Impact, sans-serif';x.fillText(lb,64,y+2)}lampTex.needsUpdate=true}
 drawLamps(-1);
-box(.3,1.12,.06,metalDk,.5,1.28,.43);
-const lampMesh=new THREE.Mesh(new THREE.PlaneGeometry(.24,1.04),new THREE.MeshBasicMaterial({map:lampTex}));lampMesh.position.set(.5,1.28,.462);M.add(lampMesh);
+box(.3,1.42,.06,metalDk,.5,1.15,.43);
+const lampMesh=new THREE.Mesh(new THREE.PlaneGeometry(.24,1.32),new THREE.MeshBasicMaterial({map:lampTex}));lampMesh.position.set(.5,1.15,.462);M.add(lampMesh);
 // arm + pad
 {const t=hzTex.clone();t.needsUpdate=true;t.repeat.set(1.5,1);box(.36,.36,.56,new THREE.MeshStandardMaterial({map:t,roughness:.7}),0,1.05,.68)}
 const padG=new THREE.Group();padG.position.set(0,1.05,.96);M.add(padG);
@@ -503,8 +521,8 @@ window.addEventListener('touchstart',e=>{const t=e.touches[0];if(t&&t.force){las
 function measureSensor(t0){const win=samples.filter(s=>s[0]>=t0-90&&s[0]<=t0+190),pre=samples.filter(s=>s[0]<t0-150&&s[0]>t0-900).map(s=>s[1]).sort((a,b)=>a-b);
  const floorN=pre.length?pre[Math.floor(pre.length/2)]:0;const peak=Math.max(0,...win.map(s=>s[1]))-floorN*.8;
  const force=(performance.now()-lastForceT<400)?lastForce:0;
- let g=60+55*Math.pow(Math.max(peak,0),1.45)+force*700;if(g>6000)g=6000+(g-6000)*.55;g*=rnd(.97,1.03);return clamp(g,30,99999)}
-function measureGauge(v){let g=150+Math.pow(v,2.4)*7400+rnd(100);if(v>.985)g+=600;if(v>.996)g+=1800;return clamp(g,30,99999)}
+ let g=60+55*Math.pow(Math.max(peak,0),1.45)+force*700;if(g>6000)g=6000+(g-6000)*.55;g*=rnd(.97,1.03);return clamp(g,30,999999)}
+function measureGauge(v){let g=150+Math.pow(v,2.4)*7400+rnd(100);if(v>.985)g+=600;if(v>.996)g+=1800;return clamp(g,30,999999)}
 
 /* UI */
 function showToast(s){const t=$('#toast');t.textContent=s;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2600)}
@@ -521,7 +539,7 @@ $('#startBtn').onclick=async()=>{AU.init();if(AU.ctx&&AU.ctx.state==='suspended'
  if(mode==='sensor'){const ok=await enableMotion();const t0=performance.now();await new Promise(r=>setTimeout(r,700));if(!ok||motionSeen<t0){if(!GAUGE_OK){showToast(t('noSensor'));return}setMode('gauge');showToast(t('fallback'))}}
  $('#title').classList.add('hide');$('#hud').classList.add('on');state='intro';setCam('aim');later(1.1,toAim)};
 function toAim(){state='aim';$('#prompt').classList.remove('hide');$('#gauge').classList.toggle('hide',mode!=='gauge');
- $('#promptSub').textContent=mode==='gauge'?'':t('promptSub');$('#tapzone').classList.add('on');const hw=$('#howto');hw.classList.add('on');clearTimeout(hw._t);hw._t=setTimeout(()=>hw.classList.remove('on'),2800);gaugePhase=0;drawLED('-----',1);drawLamps(-1)}
+ $('#promptSub').textContent=mode==='gauge'?'':t('promptSub');$('#tapzone').classList.add('on');const hw=$('#howto');hw.classList.add('on');clearTimeout(hw._t);hw._t=setTimeout(()=>hw.classList.remove('on'),2800);gaugePhase=0;drawLED('------',1);drawLamps(-1)}
 $('#tapzone').addEventListener('pointerdown',e=>{if(state!=='aim')return;e.preventDefault();doTap()});
 function doTap(forced){state='strike';$('#howto').classList.remove('on');$('#tapzone').classList.remove('on');$('#prompt').classList.add('hide');AU.whoosh();
  const t0=performance.now();strike={t:0,grams:null,hit:false,rec:0};
@@ -541,7 +559,7 @@ function doImpact(g){const tier=rankOf(g),k=tier/7;strike.hit=true;
  later(.5,()=>startCount(g,tier))}
 function startCount(g,tier){state='count';setCam('count');count={g,tier,t:0,dur:1.15+tier*.13,shown:-1,lamp:-1,tickT:0};
  $('#readout').className='on';$('#num').textContent='0';$('#stamp').className='';$('#newrec').classList.remove('on')}
-function slamResult(){const {g,tier}=count;state='slam';drawLED(String(Math.round(g)).slice(-5),1.3);drawLamps(tier);
+function slamResult(){const unlockedBefore=unlocked;const {g,tier}=count;state='slam';drawLED(String(Math.round(g)).slice(-6),1.3);drawLamps(tier);
  const isNew=g>best;if(isNew){best=Math.round(g);try{localStorage.setItem('fp_best',best)}catch(e){}updBest()}
  shake=.03+tier*.022;flash=.25+tier*.06;chroma=.3+tier*.12;AU.slam(tier);
  const ro=$('#readout');ro.classList.add('slam');$('#num').textContent=fmt(g);
@@ -549,9 +567,12 @@ function slamResult(){const {g,tier}=count;state='slam';drawLED(String(Math.roun
  excite=Math.max(excite,tier/7+.15);crowd.forEach(c=>{if(Math.random()<tier/7+.1)c.vy=rnd(1.5,3)*(.4+tier/7)});
  if(tier>=5)emitSparks(new THREE.Vector3(0,2.78,.3),60+tier*40,2.5+tier*.4,tier>=7?PAL_RAIN:PAL_FIRE);
  if(tier>=7){ring(new THREE.Vector3(0,1.6,.5),false,18,1.2,0xffffff);emitDebris(new THREE.Vector3(0,2.06,.5),24,3);flickT=1.2}
+ if(tier>=7&&!unlocked){unlocked=true;try{localStorage.setItem('fp_unlock','1')}catch(e){}
+  later(.7,()=>{$('#unl1').textContent=t('unl1');$('#unl2').textContent=t('unl2');const u=$('#unlock');u.className='';void u.offsetWidth;u.className='go';drawLamps(lampLv);AU.ding(8);AU.ding(10);emitSparks(new THREE.Vector3(.5,1.6,.5),120,2.2,[[.37,.95,1],[1,.31,.85],[1,1,1]])})}
+ if(tier>=8){ring(new THREE.Vector3(0,1.4,.6),false,26,1.4,tier>=10?0xffffff:tier>=9?0xff4fd8:0x5ef2ff,.05);emitSparks(new THREE.Vector3(0,2.06,.5),180+tier*30,4+tier*.3,PAL_RAIN);flickT=Math.max(flickT,.8+(tier-7)*.5)}
  lastResult={g:Math.round(g),tier,isNew};
  later(1.1,()=>{setCam('result');ro.classList.add('up');$('#stamp').className=''});
- later(2.2,()=>{pendingShot=frame=>buildShare(frame).then(showResult)})}
+ later(document.getElementById('unlock').className==='go'||(!unlockedBefore&&unlocked)?3.2:2.2,()=>{pendingShot=frame=>buildShare(frame).then(showResult)})}
 function showResult(){const {g,tier}=lastResult,R=RANKS[tier];state='result';
  const rr=$('#rRank');rr.textContent=R.r;rr.className='rk-'+R.r;$('#rTitle').textContent=R.t;$('#rComment').textContent=R.c;$('#rBest').textContent=fmt(best);
  const text=t('line',{g:fmt(g),r:R.r,t:R.t});
@@ -562,7 +583,7 @@ $('#shareX').addEventListener('click',e=>{if(!shareFile||IN_FRAME||!navigator.ca
 $('#retry').onclick=()=>{$('#result').classList.remove('on');$('#readout').className='';crackC.style.transition='opacity .4s';crackC.style.opacity=0;setCam('aim');state='intro';AU.heart();later(.7,toAim)};
 
 $('#toTitle').onclick=()=>{$('#result').classList.remove('on');$('#readout').className='';crackC.style.transition='opacity .4s';crackC.style.opacity=0;
- $('#hud').classList.remove('on');$('#title').classList.remove('hide');updBest();drawLED('-----',1);drawLamps(-1);count=null;state='title'};
+ $('#hud').classList.remove('on');$('#title').classList.remove('hide');updBest();drawLED('------',1);drawLamps(-1);count=null;state='title'};
 /* share image */
 async function buildShare(frame){try{await document.fonts.ready}catch(e){}
  const {g,tier,isNew}=lastResult,R=RANKS[tier];const [c,x]=cvs(1200,675);
@@ -576,9 +597,9 @@ async function buildShare(frame){try{await document.fonts.ready}catch(e){}
  if(isNew){x.fillStyle='#ffcc1a';fit(t('newrec'),700,30,900);x.fillText(t('newrec'),64,440)}
  x.fillStyle='#efe9de';fit(R.t,1072,50,900);x.fillText(R.t,64,isNew?512:470);
  x.fillStyle='#b8b2a6';fit(R.c,1072,26,700);x.fillText(R.c,64,isNew?556:516);
- const rc={E:'#efe9de',D:'#efe9de',C:'#efe9de',B:'#d9e6ff',A:'#ffcc1a',S:'#ff9d2e',SS:'#ff5a36'}[R.r];
- x.font='250px Anton, Impact, sans-serif';x.textAlign='right';
- if(R.r==='SSS'){const lg=x.createLinearGradient(780,0,1150,0);['#ff5a36','#ffcc1a','#7dffb5','#6fb6ff','#d27dff'].forEach((cc,i)=>lg.addColorStop(i/4,cc));x.fillStyle=lg}else x.fillStyle=rc;
+ const rc={E:'#efe9de',D:'#efe9de',C:'#efe9de',B:'#d9e6ff',A:'#ffcc1a',S:'#ff9d2e',SS:'#ff5a36',EX:'#5ef2ff',CHAMP:'#ff4fd8'}[R.r];
+ {let z=250;x.font=z+'px Anton, Impact, sans-serif';while(x.measureText(R.r).width>420&&z>80){z-=10;x.font=z+'px Anton, Impact, sans-serif'}}x.textAlign='right';
+ if(R.r==='SSS'||R.r==='OVER'){const lg=x.createLinearGradient(780,0,1150,0);['#ff5a36','#ffcc1a','#7dffb5','#6fb6ff','#d27dff'].forEach((cc,i)=>lg.addColorStop(i/4,cc));x.fillStyle=lg}else x.fillStyle=rc;
  x.fillText(R.r,1140,420);x.font='700 26px '+FF;x.fillStyle='#b8b2a6';x.fillText(t('rank'),1140,150);
  x.shadowBlur=0;x.textAlign='left';x.fillStyle='#efe9de';x.font='700 24px '+FF;x.fillText('#'+t('tag'),64,642);
  x.textAlign='right';x.fillStyle='#8f8a80';x.font='22px Anton, Impact, sans-serif';x.fillText(GAME_URL.replace('https://',''),1140,642);x.textAlign='left';
@@ -618,10 +639,10 @@ function loop(now){requestAnimationFrame(loop);let rdt=Math.min(.05,(now-last)/1
  const pushT=strike&&strike.hit?Math.max(0,.09*Math.exp(-strike.rec*8)*Math.cos(strike.rec*30)):0;pad.position.z=.1-pushT;
  // count
  if(count&&state==='count'){count.t+=dt;const p=clamp(count.t/count.dur,0,1),v=count.g*easeExpo(p);const iv=Math.round(v);
-  if(iv!==count.shown){count.shown=iv;drawLED(String(iv).slice(-5),.9+Math.random()*.2);$('#num').textContent=fmt(iv);count.tickT-=rdt;if(count.tickT<=0){AU.tick();count.tickT=.04}}
+  if(iv!==count.shown){count.shown=iv;drawLED(String(iv).slice(-6),.9+Math.random()*.2);$('#num').textContent=fmt(iv);count.tickT-=rdt;if(count.tickT<=0){AU.tick();count.tickT=.04}}
   const lv=rankOf(v);if(lv!==count.lamp&&v>=RANKS[lv].min&&lv>count.lamp){count.lamp=lv;drawLamps(lv);if(lv>0)AU.ding(lv)}
   if(p>=1){slamResult()}}
- ledBright=lerp(ledBright,1,.1);
+ ledBright=lerp(ledBright,1,.1);if(lampLv>=10){lampHue+=rdt*.9;if(((lampHue*20)|0)!==((lampHue-rdt*.9)*20|0))drawLamps(lampLv)}
  const ledOn=state==='count'||state==='slam'||state==='result'?1:.25;ledGlow.material.opacity=lerp(ledGlow.material.opacity,ledOn*.5,.1);ledL.intensity=lerp(ledL.intensity,ledOn*1.2,.1);
  // bulbs
  bulbs.forEach(b=>{b.vx+=-b.ax*9*rdt;b.vz+=-b.az*9*rdt;b.vx*=Math.pow(.6,rdt);b.vz*=Math.pow(.6,rdt);b.ax+=b.vx*rdt;b.az+=b.vz*rdt;b.piv.rotation.set(b.ax*.35,0,b.az*.35)});
@@ -659,8 +680,14 @@ const ld=$('#loading');setTimeout(()=>{ld.style.opacity=0;setTimeout(()=>ld.remo
 document.fonts&&document.fonts.ready.then(()=>{drawSign();drawLED();drawLamps(lampLv);if(window._stencil){const c=window._stencil.userData.stencil,x=c.getContext('2d');x.clearRect(0,0,1024,256);x.fillStyle='rgba(225,220,205,.5)';x.font='900 190px "Noto Sans JP",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('地下二階',512,128);grain(x,1024,256,60);window._stencil.material.map.needsUpdate=true}});
 
 /* debug */
-if(DEBUG){const d=document.createElement('div');d.id='dbg';RANKS.forEach((r,i)=>{const b=document.createElement('button');b.textContent=r.r;b.onclick=()=>{if(state==='aim')doTap(r.min+rnd(0,(RANKS[i+1]?RANKS[i+1].min-r.min:2500)))};d.appendChild(b)});
- const m=document.createElement('button');m.textContent='MODE';m.onclick=()=>{setMode(mode==='gauge'?'sensor':'gauge');showToast(mode)};d.appendChild(m);document.body.appendChild(d)}
+if(DEBUG){const w=document.createElement('div');w.id='dbgWrap';const tg=document.createElement('button');tg.id='dbgBtn';tg.textContent='DEBUG';const d=document.createElement('div');d.id='dbg';d.className='hide';
+ const add=(tx,fn)=>{const b=document.createElement('button');b.textContent=tx;b.onclick=e=>{e.stopPropagation();fn()};d.appendChild(b)};
+ RANKS.forEach((r,i)=>add(r.r,()=>{if(state==='aim'){doTap(r.min+rnd(0,(RANKS[i+1]?RANKS[i+1].min-r.min:2500)));d.classList.add('hide')}else showToast('叩く画面で押してください')}));
+ add('LOCK',()=>{unlocked=false;try{localStorage.removeItem('fp_unlock')}catch(e){}drawLamps(-1);showToast('LOCKED')});
+ add('UNLOCK',()=>{unlocked=true;try{localStorage.setItem('fp_unlock','1')}catch(e){}drawLamps(lampLv);showToast('UNLOCKED')});
+ add('MODE',()=>{setMode(mode==='gauge'?'sensor':'gauge');showToast(mode)});
+ tg.onclick=e=>{e.stopPropagation();d.classList.toggle('hide')};document.addEventListener('pointerdown',e=>{if(!e.target.closest('#dbgWrap'))d.classList.add('hide')});
+ w.appendChild(tg);w.appendChild(d);document.body.appendChild(w)}
 }
 </script>
 </body>
