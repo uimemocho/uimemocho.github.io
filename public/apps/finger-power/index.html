@@ -521,7 +521,9 @@ window.addEventListener('touchstart',e=>{const t=e.touches[0];if(t&&t.force){las
 function measureSensor(t0){const win=samples.filter(s=>s[0]>=t0-90&&s[0]<=t0+190),pre=samples.filter(s=>s[0]<t0-150&&s[0]>t0-900).map(s=>s[1]).sort((a,b)=>a-b);
  const floorN=pre.length?pre[Math.floor(pre.length/2)]:0;const peak=Math.max(0,...win.map(s=>s[1]))-floorN*.8;
  const force=(performance.now()-lastForceT<400)?lastForce:0;
- let g=60+55*Math.pow(Math.max(peak,0),1.45)+force*700;if(g>6000)g=6000+(g-6000)*.55;g*=rnd(.97,1.03);return clamp(g,30,999999)}
+ let g=60+55*Math.pow(Math.max(peak,0),1.45)+force*700;if(g>6000)g=6000+(g-6000)*.55;g*=rnd(.97,1.03);return clamp(overMap(g),30,530000)}
+// 99,999までは従来どおり。超えた分は内部上限108,000gを表示上限530,000gへ線形に拡大
+const OVER_IN=108000,OVER_OUT=530000;function overMap(g){if(g<=99999)return g;g=Math.min(g,OVER_IN);return 99999+(g-99999)*(OVER_OUT-99999)/(OVER_IN-99999)}
 function measureGauge(v){let g=150+Math.pow(v,2.4)*7400+rnd(100);if(v>.985)g+=600;if(v>.996)g+=1800;return clamp(g,30,999999)}
 
 /* UI */
