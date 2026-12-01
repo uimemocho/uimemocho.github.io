@@ -164,3 +164,34 @@ function detectLang() {
   for (const k of ['ko', 'fr', 'de', 'ru', 'it', 'en']) if (n.startsWith(k)) return k;
   return 'en';
 }
+// boss fight after the galaxy (demon kabuto). tw = defeated titles (SSS, by cut count), tl = not defeated (ranks E..S)
+const BOSS_I18N = {
+  ja: { name: '鬼兜', in1: '5秒以内に', in2: '連続斬りで倒せ！', go: '斬る', cdGo: '斬れ！', timeUp: 'そこまで！', win: '討伐成功', lose: '討伐失敗', unit: '斬', hintM: '刀を何度も振り抜け', hintS: '素早いスワイプを連打',
+    tw: ['鬼兜斬り', '銀河の覇者', '天下無双の超剣豪'], tl: ['鬼に笑われし者', '震える刃', '鬼に挑みし者', '鬼の兜をかすめし者', '鬼を怯ませし剣士', '討伐まであと一歩'],
+    share: (ok, n, r, t, d) => `超居合斬りで銀河を断ち、鬼兜${ok ? 'を討伐した' : 'に挑んだ'}！\n連続斬り ${n}斬\nランク${r}「${t}」\n#超居合斬り` },
+  en: { name: 'DEMON KABUTO', in1: 'Within 5 seconds', in2: 'Slash it to pieces!', go: 'SLASH', cdGo: 'SLASH!', timeUp: "TIME'S UP!", win: 'DEFEATED', lose: 'NOT DEFEATED', unit: 'cuts', hintM: 'Swing again and again', hintS: 'Swipe fast, over and over',
+    tw: ['Kabuto Breaker', 'Ruler of the Galaxy', 'Unrivaled Sword Master'], tl: ['Laughed at by the Demon', 'Trembling Blade', 'Challenger of the Demon', 'Scratched the Kabuto', 'Made the Demon Flinch', 'One Step from Victory'],
+    share: (ok, n, r, t, d) => `I cut the galaxy and ${ok ? 'defeated' : 'challenged'} the Demon Kabuto!\nCombo ${n} cuts\nRank ${r} "${t}"\n#超居合斬り #ULTRAIAIGIRI` },
+  'zh-Hans': { name: '鬼兜', in1: '5秒之内', in2: '连续斩击打倒它！', go: '斩', cdGo: '斩！', timeUp: '时间到！', win: '讨伐成功', lose: '讨伐失败', unit: '斩', hintM: '一次又一次挥刀', hintS: '快速连续滑动',
+    tw: ['鬼兜斩', '银河霸者', '天下无双的超剑豪'], tl: ['被鬼嘲笑之人', '颤抖之刃', '挑战鬼之人', '擦过鬼兜之人', '令鬼畏缩的剑士', '距讨伐仅差一步'],
+    share: (ok, n, r, t, d) => `我斩断银河，${ok ? '成功讨伐了' : '挑战了'}鬼兜！\n连续斩 ${n}斩\n等级${r}「${t}」\n#超居合斬り` },
+  'zh-Hant': { name: '鬼兜', in1: '5秒之內', in2: '連續斬擊打倒它！', go: '斬', cdGo: '斬！', timeUp: '時間到！', win: '討伐成功', lose: '討伐失敗', unit: '斬', hintM: '一次又一次揮刀', hintS: '快速連續滑動',
+    tw: ['鬼兜斬', '銀河霸者', '天下無雙的超劍豪'], tl: ['被鬼嘲笑之人', '顫抖之刃', '挑戰鬼之人', '擦過鬼兜之人', '令鬼畏縮的劍士', '距討伐僅差一步'],
+    share: (ok, n, r, t, d) => `我斬斷銀河，${ok ? '成功討伐了' : '挑戰了'}鬼兜！\n連續斬 ${n}斬\n等級${r}「${t}」\n#超居合斬り` },
+  ko: { name: '귀신 투구', in1: '5초 안에', in2: '연속 베기로 쓰러뜨려라!', go: '베기', cdGo: '베어라!', timeUp: '그만!', win: '토벌 성공', lose: '토벌 실패', unit: '회', hintM: '몇 번이고 휘둘러라', hintS: '빠르게 연속 스와이프',
+    tw: ['귀신 투구 베기', '은하의 패자', '천하무쌍의 초검호'], tl: ['귀신에게 비웃음당한 자', '떨리는 칼날', '귀신에 도전한 자', '투구를 스친 자', '귀신을 움찔하게 한 검사', '토벌까지 한 걸음'],
+    share: (ok, n, r, t, d) => `은하를 가르고 ${ok ? '귀신 투구 토벌에 성공했다' : '귀신 투구에 도전했다'}!\n연속 베기 ${n}회\n랭크 ${r} 「${t}」\n#超居合斬り` },
+  fr: { name: 'KABUTO DÉMONIAQUE', in1: 'En 5 secondes', in2: 'Tranche-le sans relâche !', go: 'TRANCHER', cdGo: 'TRANCHE !', timeUp: 'TEMPS ÉCOULÉ !', win: 'VAINCU', lose: 'PAS VAINCU', unit: 'coups', hintM: 'Frappe encore et encore', hintS: 'Glisse vite, encore et encore',
+    tw: ['Briseur de kabuto', 'Maître de la galaxie', 'Sabreur sans égal'], tl: ['Moqué par le démon', 'Lame tremblante', 'Challenger du démon', 'A effleuré le kabuto', 'A fait reculer le démon', 'À un pas de la victoire'],
+    share: (ok, n, r, t, d) => `J’ai tranché la galaxie et ${ok ? 'vaincu' : 'défié'} le Kabuto démoniaque !\nCombo ${n} coups\nRang ${r} « ${t} »\n#超居合斬り #ULTRAIAIGIRI` },
+  de: { name: 'DÄMONEN-KABUTO', in1: 'In 5 Sekunden', in2: 'Zerschneide ihn!', go: 'SCHLAGEN', cdGo: 'SCHLAG ZU!', timeUp: 'ZEIT UM!', win: 'BESIEGT', lose: 'NICHT BESIEGT', unit: 'Hiebe', hintM: 'Schwinge immer wieder', hintS: 'Wische schnell, immer wieder',
+    tw: ['Kabuto-Brecher', 'Herrscher der Galaxie', 'Unerreichter Schwertmeister'], tl: ['Vom Dämon verlacht', 'Zitternde Klinge', 'Herausforderer des Dämons', 'Den Kabuto gestreift', 'Den Dämon erschreckt', 'Einen Schritt vor dem Sieg'],
+    share: (ok, n, r, t, d) => `Ich habe die Galaxie zerschnitten und den Dämonen-Kabuto ${ok ? 'besiegt' : 'herausgefordert'}!\nCombo ${n} Hiebe\nRang ${r} „${t}“\n#超居合斬り #ULTRAIAIGIRI` },
+  ru: { name: 'ДЕМОН-КАБУТО', in1: 'За 5 секунд', in2: 'Изруби его серией ударов!', go: 'РУБИТЬ', cdGo: 'РУБИ!', timeUp: 'ВРЕМЯ!', win: 'ПОБЕДА', lose: 'НЕ ПОБЕЖДЁН', unit: 'ударов', hintM: 'Взмахивай снова и снова', hintS: 'Быстро свайпай снова и снова',
+    tw: ['Сокрушитель кабуто', 'Властелин галактики', 'Непревзойдённый мечник'], tl: ['Осмеянный демоном', 'Дрожащий клинок', 'Бросивший вызов демону', 'Задевший кабуто', 'Устрашивший демона', 'В шаге от победы'],
+    share: (ok, n, r, t, d) => `Я разрубил галактику и ${ok ? 'победил' : 'бросил вызов'} Демону-кабуто!\nСерия ${n} ударов\nРанг ${r} «${t}»\n#超居合斬り #ULTRAIAIGIRI` },
+  it: { name: 'KABUTO DEMONIACO', in1: 'Entro 5 secondi', in2: 'Abbattilo a colpi rapidi!', go: 'TAGLIA', cdGo: 'TAGLIA!', timeUp: 'TEMPO SCADUTO!', win: 'SCONFITTO', lose: 'NON SCONFITTO', unit: 'colpi', hintM: 'Colpisci ancora e ancora', hintS: 'Scorri veloce, ancora e ancora',
+    tw: ['Spezzakabuto', 'Signore della galassia', 'Spadaccino senza rivali'], tl: ['Deriso dal demone', 'Lama tremante', 'Sfidante del demone', 'Ha sfiorato il kabuto', 'Ha fatto tremare il demone', 'A un passo dalla vittoria'],
+    share: (ok, n, r, t, d) => `Ho tagliato la galassia e ${ok ? 'sconfitto' : 'sfidato'} il Kabuto demoniaco!\nCombo ${n} colpi\nGrado ${r} «${t}»\n#超居合斬り #ULTRAIAIGIRI` }
+};
+for (const k in BOSS_I18N) I18N[k].boss = BOSS_I18N[k];
