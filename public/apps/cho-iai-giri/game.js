@@ -402,7 +402,9 @@ function kabF(X, D, H, jaw) {
     if (ro < 11.8 && ri > 11.0) return (ro > 11.1 || ri < 11.5) ? KB.G2 : KB.G;
   }
   // visor brim
-  if (H >= 15 && H < 16.8 && D > 2 && ax < 10.6 && D < 12.2 - ax * ax * .02) return D > 11.1 - ax * ax * .02 ? KB.G : KB.R2;
+  { // visor brim as a crescent: dips at the centre and sweeps up to the sides (an angry brow over the eyes)
+    const hb = 13.8 + (ax / 10.6) ** 2 * 2.6, ht = hb + 1.8;
+    if (H >= hb && H < ht && D > 2 && ax < 10.6 && D < 12.2 - ax * ax * .02) return D > 11.1 - ax * ax * .02 ? KB.G : KB.R2; }
   // fukigaeshi (side flaps)
   { const pl = 9.6 + (D - 1.5) * .52; if (H >= 11.5 && H < 19.6 && D > 1.5 && D < 8.4 && ax >= pl && ax < pl + 1.4) return (H > 18.6 || D > 7.4) ? KB.G : ((Math.round(D) % 3 === 0 && Math.round(H) % 3 === 0) ? KB.G : KB.R); }
   // dome
