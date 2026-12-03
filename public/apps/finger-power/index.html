@@ -690,7 +690,8 @@ window.addEventListener('touchstart',e=>{const t=e.touches[0];if(t&&t.force){las
 function measureSensor(t0){const win=samples.filter(s=>s[0]>=t0-90&&s[0]<=t0+190),pre=samples.filter(s=>s[0]<t0-150&&s[0]>t0-900).map(s=>s[1]).sort((a,b)=>a-b);
  const floorN=pre.length?pre[Math.floor(pre.length/2)]:0;const peak=Math.max(0,...win.map(s=>s[1]))-floorN*.8;
  const force=(performance.now()-lastForceT<400)?lastForce:0;
- let g=60+55*Math.pow(Math.max(peak,0),1.45)+force*700;if(g>6000)g=6000+(g-6000)*.55;g*=rnd(.97,1.03);return clamp(overMap(g),30,1999999)}
+ // 弱い入力（触れた程度）は1gまで下がる。peak≥1.05では従来と同じ値
+ const pk=Math.max(peak,0);let g=pk>=1.05?60+55*Math.pow(pk,1.45):1+118*Math.pow(Math.max(0,pk-.3)/.75,1.6);g+=force*700;if(g>6000)g=6000+(g-6000)*.55;g*=rnd(.97,1.03);return clamp(Math.round(overMap(g)),1,1999999)}
 // 99,999までは従来どおり。超えた分は従来と同じ傾き（内部108,000g→表示530,000g）で上限なしに拡大し、999,999g超で破壊判定
 const OVER_IN=108000,OVER_OUT=530000;function overMap(g){if(g<=99999)return g;return 99999+(g-99999)*(OVER_OUT-99999)/(OVER_IN-99999)}
 // バトル（ゲージ判定時のみ）：針位置を60万〜130万gに対応
