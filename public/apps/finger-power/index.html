@@ -129,7 +129,8 @@ html[lang=zh-Hans]{--f:"Noto Sans SC","PingFang SC",system-ui,sans-serif}
 html[lang=zh-Hant]{--f:"Noto Sans TC","PingFang TC",system-ui,sans-serif}
 @media (prefers-reduced-motion:reduce){#prompt .big{animation:none}}
 #rRank.rk-ESCAPE{font-size:30px;min-width:0}
-.rk-ESCAPE{background:linear-gradient(90deg,#ffc6d6,#ffe6b6,#c6f3d6,#bfe2ff,#e0ceff,#ffc6d6);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important;animation:rain 3s linear infinite}
+#rRank.rk-OWNER{font-size:26px;min-width:0;flex-shrink:0;white-space:nowrap}
+.rk-OWNER,.rk-ESCAPE{background:linear-gradient(90deg,#ffc6d6,#ffe6b6,#c6f3d6,#bfe2ff,#e0ceff,#ffc6d6);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important;animation:rain 3s linear infinite}
 .rk-Z{color:#8f8a80}
 #banner{position:fixed;left:0;right:0;top:max(27%,calc(env(safe-area-inset-top) + 226px));text-align:center;pointer-events:none;opacity:0;z-index:9;font-weight:900;line-height:1;white-space:nowrap;color:var(--ink);-webkit-text-stroke:2px #000;paint-order:stroke fill;filter:drop-shadow(0 8px 0 rgba(0,0,0,.6))}
 #banner.kora{color:#ff3b2a;animation:kora 1.6s cubic-bezier(.15,.9,.25,1) forwards}
@@ -137,6 +138,8 @@ html[lang=zh-Hant]{--f:"Noto Sans TC","PingFang TC",system-ui,sans-serif}
 #banner.lose{color:#efe9de;-webkit-text-stroke:0;animation:bnr 2.2s ease forwards}
 #banner .bang{display:inline-block;width:.34em;white-space:nowrap}
 #banner .bang i{display:inline-block;width:1em;margin-left:-.33em;margin-right:-.33em;font-style:normal;text-align:center}
+#banner.owner{color:#ece8ff;-webkit-text-stroke:2px #000;letter-spacing:.08em;animation:bnr 2.4s ease forwards}
+#shatter{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:7;display:none}
 @keyframes bnr{0%{opacity:0;transform:scale(1.2)}10%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:scale(1.04)}}
 @keyframes kora{0%{opacity:0;transform:scale(3) rotate(-6deg)}7%{opacity:1;transform:scale(.9) rotate(2deg)}12%{transform:scale(1.06) rotate(-1deg)}16%,22%{transform:scale(1) translateX(-6px)}19%,25%{transform:translateX(6px)}28%{transform:none}80%{opacity:1}100%{opacity:0;transform:scale(1.1)}}
 #vs{position:fixed;left:50%;top:max(150px,calc(env(safe-area-inset-top) + 134px));transform:translateX(-50%);width:min(88vw,420px);display:none;gap:6px;pointer-events:none;filter:drop-shadow(0 6px 18px rgba(0,0,0,.9))}
@@ -193,6 +196,7 @@ html[lang=zh-Hant]{--f:"Noto Sans TC","PingFang TC",system-ui,sans-serif}
 <div id="vs"><div class="row you"><span class="lb">YOU</span><b id="vsYou">0</b><i>g</i></div></div>
 <div id="fightWrap" class="hide"><button id="fightBtn">FIGHT!</button></div>
 <div id="dark"></div>
+<canvas id="shatter"></canvas>
 <div id="readout"><span id="num">0</span><span class="u">g</span><span id="newrec" data-i18n="newrec">自己ベスト更新</span><span id="stamp"></span></div>
 
 <section id="result">
@@ -236,20 +240,21 @@ const RANKS=[
  {r:'EX',min:100000,t:'',c:'',w:''},
  {r:'CHAMP',min:200000,t:'',c:'',w:''},
  {r:'OVER',min:500000,t:'',c:'',w:''},
- {r:'ESCAPE',min:Infinity,t:'',c:'',w:''}
+ {r:'ESCAPE',min:Infinity,t:'',c:'',w:''},
+ {r:'OWNER',min:Infinity,t:'',c:'',w:''}
 ];
 // 999,999g超で測定器を破壊 → 店長バトル
 const BREAK_AT=999999;
 const BOSS_I18N={
-ja:{kora:'コラーッ！！',boss:'店長',win:'逃げ切った',lose:'捕まった…',esc:['伝説の逃亡者','測定器を壊し、店長の手からも逃げ切った。','ドガシャァン!!!!!'],cap:['永久出禁','捕まって、つまみ出された。もう二度とこの地下には降りられない。']},
-en:{kora:'HEY!!',boss:'MANAGER',win:'ESCAPED',lose:'CAUGHT...',esc:['Legendary Fugitive',"Broke the machine and slipped out of the manager's grip.",'KRASHHH!!!!!'],cap:['Banned for Life','Caught and thrown out. You will never set foot down here again.']},
-'zh-Hans':{kora:'喂——！！',boss:'店长',win:'逃脱成功',lose:'被抓住了…',esc:['传说中的逃亡者','砸坏测量机，还从店长手里逃掉了。','哐啷啷！！！！！'],cap:['永久禁止入场','被抓住扔了出去。再也别想踏进这个地下。']},
-'zh-Hant':{kora:'喂——！！',boss:'店長',win:'逃脫成功',lose:'被抓住了…',esc:['傳說中的逃亡者','砸壞測量機，還從店長手裡逃掉了。','哐啷啷！！！！！'],cap:['永久禁止入場','被抓住扔了出去。再也別想踏進這個地下。']},
-ko:{kora:'야——!!',boss:'점장',win:'도망 성공',lose:'붙잡혔다…',esc:['전설의 도망자','측정기를 부수고 점장의 손아귀에서도 빠져나갔다.','와장창!!!!!'],cap:['영구 출입 금지','붙잡혀 내쫓겼다. 다시는 이 지하에 발을 들일 수 없다.']},
-fr:{kora:'HÉ !!',boss:'LE PATRON',win:'ÉVADÉ',lose:'ATTRAPÉ...',esc:['Fugitif légendaire','A cassé la machine et échappé aux mains du patron.','CRAAASH !!!!!'],cap:['Banni à vie','Attrapé et jeté dehors. Plus jamais tu ne redescendras ici.']},
-de:{kora:'HEY!!',boss:'DER CHEF',win:'ENTKOMMEN',lose:'ERWISCHT...',esc:['Legendärer Flüchtling','Maschine zerlegt und dem Chef entwischt.','KRAWAMM!!!!!'],cap:['Lebenslanges Hausverbot','Erwischt und rausgeworfen. Hier unten bist du nie wieder willkommen.']},
-ru:{kora:'ЭЙ!!',boss:'ХОЗЯИН',win:'СБЕЖАЛ',lose:'ПОЙМАН...',esc:['Легендарный беглец','Разбил автомат и вырвался из рук хозяина.','ДЗЫНЬ-БАБАХ!!!!!'],cap:['Пожизненный запрет','Пойман и вышвырнут. В этот подвал тебе больше не спуститься.']},
-it:{kora:'EHI!!',boss:'IL PADRONE',win:'FUGGITO',lose:'PRESO...',esc:['Fuggitivo leggendario','Ha distrutto la macchina ed è sfuggito al padrone.','SCRAAASH!!!!!'],cap:['Bandito a vita','Preso e buttato fuori. Quaggiù non rimetterai più piede.']}};
+ja:{owner:'オーナー',nigasan:'逃がさないよ',win2:'下剋上',own:['地下の新オーナー','測定器も、店長も、オーナーも。この地下は、今夜からお前のものだ。','ガシャァァン!!!!!'],cap2:['消息不明','黒服の男に連れられて、それきり誰も姿を見ていない。'],kora:'コラーッ！！',boss:'店長',win:'逃げ切った',lose:'捕まった…',esc:['伝説の逃亡者','測定器を壊し、店長の手からも逃げ切った。','ドガシャァン!!!!!'],cap:['永久出禁','捕まって、つまみ出された。もう二度とこの地下には降りられない。']},
+en:{owner:'OWNER',nigasan:'Not so fast.',win2:'OVERTHROWN',own:['New Owner of the Underground','The machine, the manager, the owner. Tonight, this place is yours.','SHATTER!!!!!'],cap2:['Missing','Led away by the man in black. No one has seen you since.'],kora:'HEY!!',boss:'MANAGER',win:'ESCAPED',lose:'CAUGHT...',esc:['Legendary Fugitive',"Broke the machine and slipped out of the manager's grip.",'KRASHHH!!!!!'],cap:['Banned for Life','Caught and thrown out. You will never set foot down here again.']},
+'zh-Hans':{owner:'老板',nigasan:'别想逃。',win2:'以下克上',own:['地下的新老板','测量机、店长、老板。从今夜起，这个地下归你了。','哗啦啦！！！！！'],cap2:['下落不明','被黑衣男子带走，从此再没人见过你。'],kora:'喂——！！',boss:'店长',win:'逃脱成功',lose:'被抓住了…',esc:['传说中的逃亡者','砸坏测量机，还从店长手里逃掉了。','哐啷啷！！！！！'],cap:['永久禁止入场','被抓住扔了出去。再也别想踏进这个地下。']},
+'zh-Hant':{owner:'老闆',nigasan:'別想逃。',win2:'以下克上',own:['地下的新老闆','測量機、店長、老闆。從今夜起，這個地下歸你了。','嘩啦啦！！！！！'],cap2:['下落不明','被黑衣男子帶走，從此再沒人見過你。'],kora:'喂——！！',boss:'店長',win:'逃脫成功',lose:'被抓住了…',esc:['傳說中的逃亡者','砸壞測量機，還從店長手裡逃掉了。','哐啷啷！！！！！'],cap:['永久禁止入場','被抓住扔了出去。再也別想踏進這個地下。']},
+ko:{owner:'오너',nigasan:'못 도망가.',win2:'하극상',own:['지하의 새 오너','측정기도, 점장도, 오너도. 오늘 밤부터 이 지하는 네 것이다.','와장창창!!!!!'],cap2:['행방불명','검은 옷의 남자에게 끌려간 뒤, 아무도 너를 보지 못했다.'],kora:'야——!!',boss:'점장',win:'도망 성공',lose:'붙잡혔다…',esc:['전설의 도망자','측정기를 부수고 점장의 손아귀에서도 빠져나갔다.','와장창!!!!!'],cap:['영구 출입 금지','붙잡혀 내쫓겼다. 다시는 이 지하에 발을 들일 수 없다.']},
+fr:{owner:'LE PROPRIÉTAIRE',nigasan:'Pas si vite.',win2:'RENVERSÉ',own:['Nouveau maître du sous-sol','La machine, le patron, le propriétaire. Ce soir, ce lieu est à toi.','FRACAS !!!!!'],cap2:['Disparu',"Emmené par l'homme en noir. Personne ne t'a revu depuis."],kora:'HÉ !!',boss:'LE PATRON',win:'ÉVADÉ',lose:'ATTRAPÉ...',esc:['Fugitif légendaire','A cassé la machine et échappé aux mains du patron.','CRAAASH !!!!!'],cap:['Banni à vie','Attrapé et jeté dehors. Plus jamais tu ne redescendras ici.']},
+de:{owner:'DER BESITZER',nigasan:'Nicht so schnell.',win2:'GESTÜRZT',own:['Neuer Herr des Untergrunds','Maschine, Chef, Besitzer. Ab heute Nacht gehört dieser Ort dir.','KLIRR!!!!!'],cap2:['Verschollen','Vom Mann in Schwarz abgeführt. Seitdem hat dich niemand mehr gesehen.'],kora:'HEY!!',boss:'DER CHEF',win:'ENTKOMMEN',lose:'ERWISCHT...',esc:['Legendärer Flüchtling','Maschine zerlegt und dem Chef entwischt.','KRAWAMM!!!!!'],cap:['Lebenslanges Hausverbot','Erwischt und rausgeworfen. Hier unten bist du nie wieder willkommen.']},
+ru:{owner:'ВЛАДЕЛЕЦ',nigasan:'Не так быстро.',win2:'ПЕРЕВОРОТ',own:['Новый хозяин подвала','Автомат, хозяин, владелец. С этой ночи подвал твой.','ДЗЫНЬ!!!!!'],cap2:['Пропал без вести','Тебя увёл человек в чёрном. С тех пор тебя никто не видел.'],kora:'ЭЙ!!',boss:'ХОЗЯИН',win:'СБЕЖАЛ',lose:'ПОЙМАН...',esc:['Легендарный беглец','Разбил автомат и вырвался из рук хозяина.','ДЗЫНЬ-БАБАХ!!!!!'],cap:['Пожизненный запрет','Пойман и вышвырнут. В этот подвал тебе больше не спуститься.']},
+it:{owner:'IL PROPRIETARIO',nigasan:'Non così in fretta.',win2:'ROVESCIATO',own:['Nuovo padrone del sotterraneo','La macchina, il padrone, il proprietario. Da stanotte questo posto è tuo.','FRACASSO!!!!!'],cap2:['Disperso',"Portato via dall'uomo in nero. Nessuno ti ha più visto."],kora:'EHI!!',boss:'IL PADRONE',win:'FUGGITO',lose:'PRESO...',esc:['Fuggitivo leggendario','Ha distrutto la macchina ed è sfuggito al padrone.','SCRAAASH!!!!!'],cap:['Bandito a vita','Preso e buttato fuori. Quaggiù non rimetterai più piede.']}};
 const bt=k=>(BOSS_I18N[LANG]||BOSS_I18N.en)[k];
 const LANG_LIST=[['ja','日本語'],['en','English'],['zh-Hans','简体中文'],['zh-Hant','繁體中文'],['ko','한국어'],['fr','Français'],['de','Deutsch'],['ru','Русский'],['it','Italiano']];
 const I18N={
@@ -275,7 +280,7 @@ it:{name:'FINGER POWER',start:'MISURA',best:'Record',prompt:'COLPISCI',promptSub
 let LANG=(()=>{try{const s=localStorage.getItem('fp_lang');if(s&&I18N[s])return s}catch(e){}const n=(navigator.language||'en').toLowerCase();if(n.startsWith('zh'))return /tw|hk|mo|hant/.test(n)?'zh-Hant':'zh-Hans';for(const [c] of LANG_LIST)if(n.startsWith(c.toLowerCase()))return c;return 'en'})();
 const t=(k,v)=>{let s=(I18N[LANG]||I18N.en)[k];if(s==null)s=I18N.ja[k]||k;if(v)for(const a in v)s=s.split('{'+a+'}').join(v[a]);return s};
 const FONT=()=>getComputedStyle(document.documentElement).getPropertyValue('--f').trim()||'"Noto Sans JP",sans-serif';
-function applyLang(){document.documentElement.lang=LANG;const L=I18N[LANG];RANKS.forEach((r,i)=>{const v=i<11?L.ranks[i]:bt('esc');r.t=v[0];r.c=v[1];r.w=v[2]});
+function applyLang(){document.documentElement.lang=LANG;const L=I18N[LANG];RANKS.forEach((r,i)=>{const v=i<11?L.ranks[i]:i===11?bt('esc'):bt('own');r.t=v[0];r.c=v[1];r.w=v[2]});
  document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=t(el.dataset.i18n));$('#tName').textContent=t('name');$('#tSub').classList.toggle('hide',LANG!=='ja');$('#tName').classList.toggle('latin',LANG!=='ja');
  $('#shot').alt=t('alt');const lb=$('#langBtn .lbl');if(lb)lb.textContent=LANG_LIST.find(l=>l[0]===LANG)[1];document.querySelectorAll('#langPanel button').forEach(b=>b.classList.toggle('on',b.dataset.l===LANG));if(langReady)setMode(mode)}
 let langReady=false;
@@ -323,6 +328,10 @@ const AU={ctx:null,muted:false,
  roar(tier){if(!this.ctx||tier<2)return;const a=this.ctx,t=a.currentTime,lv=.03+tier*.03;this.crowd.gain.cancelScheduledValues(t);this.crowd.gain.setTargetAtTime(lv,t,.08);this.crowd.gain.setTargetAtTime(.018,t+1.4+tier*.25,.9);
   if(tier>=4)for(let i=0;i<tier*2;i++)this.burst('bandpass',900+rnd(1200),3,.12,.05,this.bus(1),rnd(.1,1.6))},
  twinkle(){if(!this.ctx)return;const b=this.bus(1);[2093,2637,3136,4186].forEach((f,i)=>this.tone('sine',f,0,.5,.09,b,i*.06))},
+ pishi(at=0){if(!this.ctx)return;const b=this.bus(1);this.burst('highpass',4200,.8,.07,.55,b,at);this.tone('triangle',rnd(2600,4200),rnd(1800,2400),.09,.12,b,at);this.tone('sine',rnd(5200,7000),0,.05,.06,b,at+.01)},
+ shatter(){if(!this.ctx)return;this.crash();const b=this.bus(1);this.burst('highpass',3000,.5,1.8,.45,b);this.burst('lowpass',1200,.7,.6,.6,b);
+  for(let i=0;i<22;i++)this.tone('triangle',rnd(2200,6500),0,rnd(.1,.4),.07,b,rnd(0,1.2));this.tone('sine',90,28,1.2,.8,b)},
+ owner(){if(!this.ctx)return;const b=this.bus(1);[55,82.4,110.5].forEach((f,i)=>this.tone('sawtooth',f,f*.98,2.6,.07,b,i*.02));this.tone('sine',1760,1700,1.8,.05,b,.1);this.burst('bandpass',300,.6,1.6,.2,b)},
  crash(){if(!this.ctx)return;const b=this.bus(1);this.burst('highpass',1800,.6,1.4,.4,b);this.burst('bandpass',3200,2,.9,.25,b,.08);
   for(let i=0;i<10;i++)this.tone('triangle',rnd(1800,4200),0,.25,.06,b,rnd(0,.9));this.tone('sine',80,30,.9,.6,b)},
  stomp(){if(!this.ctx)return;const b=this.bus(1);this.tone('sine',90,32,.35,.9,b);this.burst('lowpass',400,.7,.2,.4,b)},
@@ -604,7 +613,90 @@ const bossParts={};
  cap(V(.06,-.03,.008),V(.125,.035,.02),.025,.021,skin,hand);
  const pg=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xff4030,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));pg.scale.set(.9,.9,1);pg.position.z=.1;hand.add(pg);bossParts.glow=pg}
 BOSS.position.copy(BOSS_HOME);
-const PALM=()=>{const v=new THREE.Vector3(0,0,.04);bossParts.hand.localToWorld(v);return v};
+/* --- オーナー（黒スーツの謎の男） --- */
+// 店長と同じく、各部位は表面位置を計算して配置（関節・ポケットに入れた手以外は交差させない）
+const OWNER=new THREE.Group();OWNER.visible=false;scene.add(OWNER);
+const ownerParts={};
+{const V=(x,y,z)=>new THREE.Vector3(x,y,z),ZS=.66;
+ const mat=(c,r=.6,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:r},o));
+ const jk=mat(0x15161a,.5,{metalness:.15}),jkD=mat(0x15161a,.5,{metalness:.15,side:THREE.DoubleSide}),pantsM=mat(0x111215,.55,{metalness:.1}),shoeM=mat(0x060606,.18,{metalness:.4}),
+  glove=mat(0x0a0a0b,.32,{metalness:.2}),skin=mat(0xd8b39a,.5),white=mat(0xf2f0ea,.6),hatM=mat(0x0d0d0f,.55),bandM=mat(0x2c2c31,.5),hairM=mat(0x0c0a09,.45),
+  glass=mat(0x050506,.08,{metalness:.6}),dark=mat(0x2a1210,.6);
+ const capGeo=(len,r0,r1,seg=20)=>{const pts=[],n=8;for(let i=0;i<=n;i++){const a=-Math.PI/2+i/n*Math.PI/2;pts.push(new THREE.Vector2(Math.max(1e-4,Math.cos(a)*r0),Math.sin(a)*r0))}
+  for(let i=0;i<=n;i++){const a=i/n*Math.PI/2;pts.push(new THREE.Vector2(Math.max(1e-4,Math.cos(a)*r1),len+Math.sin(a)*r1))}return new THREE.LatheGeometry(pts,seg)};
+ const cap=(a,b,r0,r1,m,par)=>{const d=b.clone().sub(a),me=new THREE.Mesh(capGeo(d.length(),r0,r1),m);me.position.copy(a);me.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());par.add(me);return me};
+ const ell=(r,sx,sy,sz,m,x,y,z,par)=>{const me=new THREE.Mesh(new THREE.SphereGeometry(r,24,18),m);me.scale.set(sx,sy,sz);me.position.set(x,y,z);par.add(me);return me};
+ const lathe=(pts,m,par,sz=1,ps=0,pl=Math.PI*2)=>{const me=new THREE.Mesh(new THREE.LatheGeometry(pts.map(q=>new THREE.Vector2(q[0],q[1])),48,ps,pl),m);me.scale.z=sz;par.add(me);return me};
+ const PRO=[[.001,.88],[.31,.895],[.335,.96],[.345,1.06],[.36,1.18],[.39,1.3],[.42,1.42],[.44,1.52],[.43,1.61],[.37,1.68],[.25,1.74],[.15,1.775],[.001,1.785]];
+ const spl=new THREE.SplineCurve(PRO.map(q=>new THREE.Vector2(q[0],q[1]))).getPoints(80);
+ const R=y=>{if(y<=spl[0].y)return spl[0].x;for(let i=1;i<spl.length;i++)if(spl[i].y>=y){const a=spl[i-1],b=spl[i],k=(y-a.y)/Math.max(1e-6,b.y-a.y);return a.x+(b.x-a.x)*k}return 0};
+ const shell=(y0,y1,rf,ps,pl,m,par,n=40)=>{const pts=[];for(let i=0;i<=n;i++){const y=y0+(y1-y0)*i/n;pts.push([rf(y),y])}return lathe(pts,m,par,ZS,ps,pl)};
+ {const [c,x]=cvs(64,64);const g=x.createRadialGradient(32,32,4,32,32,32);g.addColorStop(0,'rgba(0,0,0,.8)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,64,64);
+  const sh=new THREE.Mesh(new THREE.PlaneGeometry(1.3,.9),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.position.y=.014;OWNER.add(sh);ownerParts.shadow=sh}
+ const body=new THREE.Group();OWNER.add(body);ownerParts.body=body;
+ // 脚
+ ownerParts.legs=[-1,1].map(sx=>{const g=new THREE.Group();g.position.set(sx*.15,.82,0);body.add(g);
+  cap(V(0,0,0),V(0,-.38,.02),.115,.1,pantsM,g);cap(V(0,-.38,.02),V(0,-.74,0),.1,.085,pantsM,g);ell(.085,1.1,.55,1.9,shoeM,0,-.772,.07,g);return g});
+ shell(.70,.95,y=>Math.max(.001,.29+.06*Math.min(1,(y-.70)/.2)),0,Math.PI*2,pantsM,body);
+ // 胴（ジャケット）：胴体＋上着の殻＋前身頃（シャツのV・ネクタイ・ラペルを描いたパネル）
+ lathe(spl.map(v=>[v.x,v.y]),jk,body,ZS);
+ const jr=y=>{let r=R(y)+.026;if(y<1.06)r=Math.max(r,lerp(.392,.375,(y-.74)/.32));if(y>1.72)r=Math.max(r,.15);return r};
+ shell(.74,1.765,jr,0,Math.PI*2,jkD,body,60);
+ const frontTex=(()=>{const [c,x]=cvs(256,256);x.fillStyle='#15161a';x.fillRect(0,0,256,256);grain(x,256,256,10);
+  x.fillStyle='#f2f0ea';x.beginPath();x.moveTo(78,0);x.lineTo(178,0);x.lineTo(128,170);x.closePath();x.fill();
+  x.fillStyle='#120608';x.beginPath();x.moveTo(119,0);x.lineTo(137,0);x.lineTo(133,20);x.lineTo(141,130);x.lineTo(128,152);x.lineTo(115,130);x.lineTo(123,20);x.closePath();x.fill();
+  x.strokeStyle='#2c2e34';x.lineWidth=5;x.beginPath();x.moveTo(70,0);x.lineTo(126,182);x.moveTo(186,0);x.lineTo(130,182);x.stroke();
+  x.fillStyle='#08080a';[205,232].forEach(v=>{x.beginPath();x.arc(128,v,6,0,7);x.fill()});
+  x.fillStyle='#f2f0ea';x.beginPath();x.moveTo(196,96);x.lineTo(226,96);x.lineTo(214,80);x.closePath();x.fill();
+  return new THREE.CanvasTexture(c)})();
+ const frM=new THREE.MeshStandardMaterial({map:frontTex,roughness:.5,metalness:.15});
+ const fr=shell(1.1,1.665,y=>R(y)+.034,-.62,1.24,frM,body,36);fr.geometry.attributes.uv.array.forEach((v,i,a)=>{});
+ [-1,1].forEach(sx=>ell(.15,1,.9,.95,jk,sx*.45,1.56,0,body));
+ // 襟・首
+ cap(V(0,1.74,0),V(0,1.98,.02),.135,.125,skin,body);
+ const col=new THREE.Mesh(new THREE.TorusGeometry(.145,.02,10,40),white);col.rotation.x=Math.PI/2;col.position.y=1.79;body.add(col);
+ // 頭
+ const head=new THREE.Group();head.position.set(0,2.1,.02);body.add(head);ownerParts.head=head;
+ const CR={r:.17,sx:1,sy:1.08,sz:1.04},JW={r:.14,sx:.98,sy:.8,sz:.98,y:-.07,z:.02};
+ ell(CR.r,CR.sx,CR.sy,CR.sz,skin,0,0,0,head);ell(JW.r,JW.sx,JW.sy,JW.sz,skin,0,JW.y,JW.z,head);
+ const hz=(x,y)=>{let z=0;const a=1-(x/(CR.r*CR.sx))**2-(y/(CR.r*CR.sy))**2;if(a>0)z=CR.r*CR.sz*Math.sqrt(a);const b=1-(x/(JW.r*JW.sx))**2-((y-JW.y)/(JW.r*JW.sy))**2;if(b>0)z=Math.max(z,JW.z+JW.r*JW.sz*Math.sqrt(b));return z};
+ const onF=(x,y,d)=>V(x,y,hz(x,y)+d);
+ [-1,1].forEach(sx=>ell(.04,.5,1,.8,skin,sx*.168,-.01,-.005,head));
+ ell(.032,.85,1.1,1.15,skin,0,-.03,hz(0,-.03)-.012,head);
+ // 後ろに流した髪（顔の前は覆わない）
+ {const hg=new THREE.Mesh(new THREE.SphereGeometry(.176,28,18,Math.PI-.5,Math.PI+1.0,0,1.45),hairM);hg.scale.set(1,1.08,1.04);head.add(hg)}
+ // サングラス
+ [-1,1].forEach(sx=>ell(.048,1.15,.62,.32,glass,sx*.06,.012,hz(sx*.06,.012)+.002,head));
+ cap(onF(-.012,.024,.012),onF(.012,.024,.012),.006,.006,glass,head);
+ [-1,1].forEach(sx=>{const pts=[];for(let k=0;k<=10;k++){const x=sx*(.112+.058*k/10);pts.push(V(x,.02,Math.max(0,hz(x,.02))+.008))}pts.push(V(sx*.178,.018,-.04));
+  head.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),24,.0055,6,false),glass))});
+ // レンズのひび（勝ったときのサムネ用）
+ const crk=new THREE.Group();crk.visible=false;head.add(crk);ownerParts.crack=crk;
+ {const cz=hz(-.06,.012)+.002+.048*.32+.002,wm=new THREE.MeshBasicMaterial({color:0xffffff});[[0,.6],[1.2,.5],[2.3,.55],[3.6,.45],[4.8,.5]].forEach(([a,l])=>{const m=new THREE.Mesh(new THREE.BoxGeometry(.05*l,.0025,.001),wm);m.position.set(-.06+Math.cos(a)*.012,.012+Math.sin(a)*.008,cz);m.rotation.z=a;crk.add(m)})}
+ // 口元：片側だけ上がった薄い笑み
+ const mouth=new THREE.Group();head.add(mouth);ownerParts.mouth=mouth;
+ cap(onF(-.038,-.118,-.002),onF(.03,-.11,-.002),.0055,.0055,dark,mouth);cap(onF(.03,-.11,-.002),onF(.048,-.098,-.002),.005,.0045,dark,mouth);
+ // 帽子（中折れ帽）：頭より常に外側
+ const hat=new THREE.Group();hat.rotation.x=.08;head.add(hat);const hb=.085;
+ lathe([[.17,hb],[.168,hb+.06],[.158,hb+.13],[.142,hb+.175],[.06,hb+.19],[.001,hb+.17]],hatM,hat,1.04);
+ lathe([[.1715,hb],[.1705,hb+.036],[.001,hb+.036]].slice(0,2).concat([[.169,hb+.037],[.169,hb-.001],[.1715,hb]]),bandM,hat,1.04);
+ lathe([[.172,hb-.004],[.30,hb-.014],[.318,hb-.006],[.30,hb+.006],[.172,hb+.008],[.172,hb-.004]],hatM,hat,1.04);
+ // 左手：ポケットに入れる
+ cap(V(.47,1.56,0),V(.55,1.2,-.07),.11,.095,jk,body);cap(V(.55,1.2,-.07),V(.33,.95,.08),.095,.08,jk,body);
+ // 右手：黒手袋の手のひらを胸の前に
+ const arm=new THREE.Group();body.add(arm);ownerParts.arm=arm;
+ cap(V(-.47,1.56,0),V(-.6,1.22,.2),.11,.095,jk,arm);const W=V(-.15,1.36,.58);cap(V(-.6,1.22,.2),W,.095,.07,jk,arm);
+ {const d=W.clone().sub(V(-.6,1.22,.2)).normalize();cap(W.clone().addScaledVector(d,-.035),W.clone().addScaledVector(d,.005),.074,.074,white,arm)}
+ const hand=new THREE.Group();hand.position.set(-.09,1.46,.62);arm.add(hand);ownerParts.hand=hand;ownerParts.hand0=hand.position.clone();
+ ell(1,.08,.09,.032,glove,0,0,0,hand);
+ [[-.051,.155],[-.017,.168],[.017,.163],[.051,.145]].forEach(([fx,ty])=>cap(V(fx,.055,0),V(fx,ty,.006),.019,.017,glove,hand));
+ cap(V(.055,-.028,.008),V(.112,.03,.02),.021,.018,glove,hand);
+ cap(W.clone().sub(hand.position),V(0,-.06,0),.068,.07,glove,hand);
+ const pg=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0x9a7bff,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));pg.scale.set(.9,.9,1);pg.position.z=.1;hand.add(pg);ownerParts.glow=pg}
+OWNER.position.copy(BOSS_HOME);
+let FOE=BOSS,FP=bossParts,stage=1;
+
+const PALM=()=>{const v=new THREE.Vector3(0,0,.04);FP.hand.localToWorld(v);return v};
 const bossSpot=new THREE.SpotLight(0xffe2c0,0,12,.5,.5,1.2);bossSpot.position.set(.6,5.4,4.6);bossSpot.target.position.set(0,1.4,1.75);scene.add(bossSpot,bossSpot.target);
 const bossRim=new THREE.PointLight(0xff3a20,0,7,1.6);bossRim.position.set(0,2.4,.2);scene.add(bossRim);
 let bossA={mode:'off',t:0},battle=false,bossG=0,bc=null,wreck=null;
@@ -668,6 +760,7 @@ let shareFile=null,strike=null,count=null,gaugePhase=0,gaugeV=0,heartT=0,pending
 
 function setCam(name){const portrait=innerWidth<innerHeight;
  if(battle&&(name==='aim'||name==='count'))name='bossAim';if(battle&&name==='result')name=lastResult&&lastResult.tier===11?'escapeEnd':'bossResult';
+ if(name==='ownerFace'){camPosT.set(0,2.12,portrait?3.5:3.15);camLookT.set(0,2.07,1.75);camK=3}
  if(name==='escapeEnd'){camPosT.set(.9,2.5,portrait?6.6:6.2);camLookT.set(0,1.2,1.4);camK=1.1}
  if(name==='escape'){camPosT.set(.9,2.5,portrait?6.6:6.2);camLookT.set(0,2.3,.8);camK=1.6}
  if(name==='wreck'){camPosT.set(1.6,2.3,portrait?5.2:4.4);camLookT.set(0,1.1,.6);camK=1.8}
@@ -691,11 +784,11 @@ function measureSensor(t0){const win=samples.filter(s=>s[0]>=t0-90&&s[0]<=t0+190
  const floorN=pre.length?pre[Math.floor(pre.length/2)]:0;const peak=Math.max(0,...win.map(s=>s[1]))-floorN*.8;
  const force=(performance.now()-lastForceT<400)?lastForce:0;
  // 弱い入力（触れた程度）は1gまで下がる。peak≥1.05では従来と同じ値
- const pk=Math.max(peak,0);let g=pk>=1.05?60+55*Math.pow(pk,1.45):1+118*Math.pow(Math.max(0,pk-.3)/.75,1.6);g+=force*700;if(g>6000)g=6000+(g-6000)*.55;g*=rnd(.97,1.03);return clamp(Math.round(overMap(g)),1,1999999)}
+ const pk=Math.max(peak,0);let g=pk>=1.05?60+55*Math.pow(pk,1.45):1+118*Math.pow(Math.max(0,pk-.3)/.75,1.6);g+=force*700;if(g>6000)g=6000+(g-6000)*.55;g*=rnd(.97,1.03);return clamp(Math.round(overMap(g)),1,battle&&stage===2?2999999:1999999)}
 // 99,999までは従来どおり。超えた分は従来と同じ傾き（内部108,000g→表示530,000g）で上限なしに拡大し、999,999g超で破壊判定
 const OVER_IN=108000,OVER_OUT=530000;function overMap(g){if(g<=99999)return g;return 99999+(g-99999)*(OVER_OUT-99999)/(OVER_IN-99999)}
 // バトル（ゲージ判定時のみ）：針位置を60万〜130万gに対応
-function battleGauge(v){return clamp(600000+Math.pow(v,2.2)*700000+rnd(-15000,15000),30,1999999)}
+function battleGauge(v){return stage===2?clamp(1000000+Math.pow(v,2.2)*2000000+rnd(-20000,20000),30,2999999):clamp(600000+Math.pow(v,2.2)*700000+rnd(-15000,15000),30,1999999)}
 function measureGauge(v){let g=150+Math.pow(v,2.4)*7400+rnd(100);if(v>.985)g+=600;if(v>.996)g+=1800;return clamp(g,30,999999)}
 
 /* UI */
@@ -748,38 +841,90 @@ function breakImpact(g){strike.hit=true;state='break';const face=PAD_FACE.clone(
  later(.25,()=>{breakMachine();setCam('wreck');AU.crash()});
  later(1.0,()=>{drawLED('      ',0);drawLamps(-1);drawSign(0)});
  later(2.4,bossEnter)}
-function bossEnter(){state='bossIn';bossParts.shadow.visible=true;debris.forEach(d=>scene.remove(d.m));debris.length=0;crackC.style.transition='opacity .4s';crackC.style.opacity=0;
- BOSS.visible=true;BOSS.position.set(-3.6,0,2.6);BOSS.rotation.set(0,.9,0);bossParts.body.rotation.set(0,0,0);bossA={mode:'walk',t:0};
+function bossEnter(){state='bossIn';FP.shadow.visible=true;debris.forEach(d=>scene.remove(d.m));debris.length=0;crackC.style.transition='opacity .4s';crackC.style.opacity=0;
+ FOE.visible=true;FOE.position.set(-3.6,0,2.6);FOE.rotation.set(0,.9,0);FP.body.rotation.set(0,0,0);bossA={mode:'walk',t:0};
  bossSpot.intensity=0;setCam('bossAim');AU.stomp();later(.22,()=>AU.stomp());later(.44,()=>AU.stomp());
  later(.6,()=>{setCam('bossFace');bossA={mode:'shout',t:0};AU.kora();banner(bt('kora'),'kora');shake=.12;flickT=.5;excite=.9;crowd.forEach(c=>c.vy=rnd(1,2.2))});
  later(2.3,()=>{setCam('bossAim');bossA={mode:'idle',t:0};state='boss';$('#fightWrap').classList.remove('hide')})}
 $('#fightBtn').onclick=e=>{e.stopPropagation();AU.init();if(AU.ctx&&AU.ctx.state==='suspended')AU.ctx.resume();$('#fightWrap').classList.add('hide');
- battle=true;bossG=Math.round(rnd(950000,1250000));AU.slam(7);shake=.05;state='intro';setCam('aim');later(.6,toAim)};
+ battle=true;bossG=Math.round(stage===2?rnd(1500000,2500000):rnd(950000,1250000));AU.slam(7);shake=.05;state='intro';setCam('aim');later(.6,toAim)};
 function battleImpact(g){strike.hit=true;state='bstrike';const at=PALM();bigFx(at,10,1);boomText(RANKS[10].w,1);bossA={mode:'recoil',t:0};
  later(.55,()=>{state='bcount';setCam('count');bc={g:Math.round(g),b:bossG,t:0,dur:2.1,tick:0};const vs=$('#vs');vs.className='on';vs.querySelectorAll('.row').forEach(r=>r.classList.remove('won','lost'));$('#vsYou').textContent='0'})}
 function battleEnd(){const {g,b}=bc,win=g>b;state='bend';const ry=$('#vs .you');ry.classList.add(win?'won':'lost');AU.slam(win?10:3);
  const isNew=win&&g>best;if(isNew){best=g;try{localStorage.setItem('fp_best',best)}catch(e){}updBest()}
- if(win){later(.5,()=>{bossA={mode:'blast',t:0};bossParts.shadow.visible=false;const at=new THREE.Vector3(0,1.4,1.9);shake=.24;flash=.8;chroma=1.4;flickT=.8;excite=1.3;$('#flash').style.opacity=.7;AU.impact(10);AU.crash();ring(at,false,26,.8,0xffffff);ring(at,false,36,1,0xffe0f0,.08);emitSparks(at,500,7,PAL_RAIN);crowd.forEach(c=>c.vy=rnd(2,3.6));setCam('escape');if(navigator.vibrate)try{navigator.vibrate([120,40,160])}catch(e){}});later(1.0,()=>{banner(bt('win'),'win');AU.ding(10);AU.ding(8)});later(2.0,()=>setCam('escapeEnd'));
-  lastResult={g,tier:11,isNew,R:RANKS[11]}}
+ const blast=()=>{bossA={mode:'blast',t:0};FP.shadow.visible=false;const at=new THREE.Vector3(0,1.4,1.9);shake=.24;flash=.8;chroma=1.4;flickT=.8;excite=1.3;$('#flash').style.opacity=.7;AU.impact(10);AU.crash();ring(at,false,26,.8,0xffffff);ring(at,false,36,1,0xffe0f0,.08);emitSparks(at,500,7,PAL_RAIN);crowd.forEach(c=>c.vy=rnd(2,3.6));setCam('escape');if(navigator.vibrate)try{navigator.vibrate([120,40,160])}catch(e){}};
+ if(win&&stage===1){// 店長に勝利 →「逃げ切った」の直後に画面が止まり、割れてオーナー登場
+  later(.5,blast);later(1.0,()=>{banner(bt('win'),'win');AU.ding(10);AU.ding(8)});later(1.7,startFreeze);return}
+ if(win){later(.5,blast);later(1.0,()=>{banner(bt('win2'),'win');AU.ding(10);AU.ding(8);AU.ding(12)});later(2.0,()=>setCam('escapeEnd'));
+  lastResult={g,tier:12,isNew,R:RANKS[12]}}
  else{later(.5,()=>{bossA={mode:'grab',t:0};AU.stomp();shake=.18;later(.45,()=>{$('#dark').style.opacity=.92;banner(bt('lose'),'lose');AU.crash()})});
-  const c=bt('cap');lastResult={g,tier:0,isNew:false,R:{r:'Z',t:c[0],c:c[1]}}}
- later(win?3.2:2.7,()=>{if(!win){$('#dark').style.opacity=.55}pendingShot=frame=>{const face=captureBossFace(win);buildShare(frame,face).then(showResult)}})}
+  const c=bt(stage===2?'cap2':'cap');lastResult={g,tier:0,isNew:false,R:{r:'Z',t:c[0],c:c[1]}}}
+ later(win?3.2:2.7,()=>{if(!win){$('#dark').style.opacity=.55}pendingShot=frame=>{const face=captureBossFace(win);resultNow(frame,face)}})}
+
+/* --- 画面停止 → ひび → 割れてオーナー登場 --- */
+let frozen=false,pendingFreeze=null,frzSnap=null,crk={cx:0,cy:0};
+const shatC=$('#shatter'),shatX=shatC.getContext('2d');
+function crackAdd(level){const W=crackC.width,H=crackC.height,x=crackX,P=PR;x.lineCap='round';x.lineJoin='round';
+ const branch=(px,py,a,len,w,depth)=>{if(depth<=0||len<5*P)return;let nx=px,ny=py;x.beginPath();x.moveTo(px,py);for(let i=0;i<5;i++){a+=rnd(-.32,.32);nx+=Math.cos(a)*len/5;ny+=Math.sin(a)*len/5;x.lineTo(nx,ny)}
+  x.strokeStyle='rgba(0,0,0,.55)';x.lineWidth=w*P+1.5;x.stroke();x.strokeStyle='rgba(255,255,255,.92)';x.lineWidth=w*P;x.stroke();
+  if(Math.random()<.6)branch(nx,ny,a+rnd(-.9,.9),len*.6,w*.7,depth-1);branch(nx,ny,a+rnd(-.25,.25),len*.72,w*.8,depth-1)};
+ const L=Math.min(W,H),n=[0,5,7,12][level],len=L*[0,.12,.24,.42][level];
+ for(let i=0;i<n;i++)branch(crk.cx,crk.cy,rnd(Math.PI*2),len*rnd(.6,1.1),[0,1.4,1.8,2.2][level],[0,2,3,4][level]);
+ if(level>=2){x.strokeStyle='rgba(255,255,255,.7)';x.lineWidth=1.3*P;x.beginPath();for(let i=0;i<=28;i++){const a=i/28*Math.PI*2,rr=L*(.035*level)*rnd(.8,1.2);i?x.lineTo(crk.cx+Math.cos(a)*rr,crk.cy+Math.sin(a)*rr):x.moveTo(crk.cx+Math.cos(a)*rr,crk.cy+Math.sin(a)*rr)}x.stroke()}}
+function startFreeze(){pendingFreeze=dom=>{const [c,x]=cvs(dom.width,dom.height);x.drawImage(dom,0,0);frzSnap=c;frozen=true;
+  $('#banner').style.animationPlayState='paused';crackC.width=dom.width;crackC.height=dom.height;crackX.clearRect(0,0,crackC.width,crackC.height);crackC.style.transition='none';crackC.style.opacity=1;
+  crk.cx=crackC.width*rnd(.4,.6);crk.cy=crackC.height*rnd(.42,.56);
+  const els=['#gl','#crack','#banner','#vs'].map(q=>$(q)),t0=performance.now();
+  const shk=()=>{if(!frozen){els.forEach(e=>e.style.translate='');return}const k=Math.min(1,(performance.now()-t0)/1300),a=1.2+k*3.5;els.forEach(e=>e.style.translate=`${rnd(-a,a).toFixed(1)}px ${rnd(-a,a).toFixed(1)}px`);requestAnimationFrame(shk)};shk();
+  if(navigator.vibrate)try{navigator.vibrate([20,60,20,60,30])}catch(e){}
+  setTimeout(()=>{crackAdd(1);AU.pishi()},380);setTimeout(()=>{crackAdd(2);AU.pishi();AU.pishi(.05)},760);setTimeout(()=>{crackAdd(3);AU.pishi();AU.pishi(.04);AU.pishi(.09)},1080);
+  setTimeout(doShatter,1450)}}
+function doShatter(){const W=frzSnap.width,H=frzSnap.height,P=W/innerWidth;
+ // 割れる直前の画面（3D＋ひび＋「逃げ切った」）を1枚に
+ const [comp,cx]=cvs(W,H);cx.drawImage(frzSnap,0,0);cx.drawImage(crackC,0,0,W,H);
+ {const b=$('#banner'),rg=document.createRange();rg.selectNodeContents(b);const r=rg.getBoundingClientRect(),fs=parseFloat(b.style.fontSize)||60;
+  if(r.width>0){cx.font=`900 ${fs*P}px ${FONT()}`;cx.textAlign='center';cx.textBaseline='middle';const lg=cx.createLinearGradient(r.left*P,0,r.right*P,0);['#ffc6d6','#ffe6b6','#c6f3d6','#bfe2ff','#e0ceff'].forEach((c,i)=>lg.addColorStop(i/4,c));
+   cx.shadowColor='rgba(0,0,0,.6)';cx.shadowOffsetY=8*P;cx.fillStyle=lg;cx.fillText(b.textContent,(r.left+r.right)/2*P,(r.top+r.bottom)/2*P);cx.shadowColor='transparent'}}
+ // 衝撃点から放射状にガラス片を作る
+ const C=[crk.cx*W/crackC.width,crk.cy*H/crackC.height],D=Math.hypot(W,H),A=14,RG=[.05,.13,.25,.42,.66,1.05],step=Math.PI*2/A,a0=rnd(step);
+ const Vx=RG.map((rr,k)=>Array.from({length:A},(_,i)=>{const a=a0+i*step+rnd(-.32,.32)*step,r=D*rr*rnd(.85,1.12);return [C[0]+Math.cos(a)*r,C[1]+Math.sin(a)*r]}));
+ const shards=[];
+ for(let k=0;k<RG.length;k++)for(let i=0;i<A;i++){const j=(i+1)%A,poly=k===0?[C,Vx[0][i],Vx[0][j]]:[Vx[k-1][i],Vx[k-1][j],Vx[k][j],Vx[k][i]];
+  let x0=Math.max(0,Math.floor(Math.min(...poly.map(p=>p[0])))),x1=Math.min(W,Math.ceil(Math.max(...poly.map(p=>p[0])))),y0=Math.max(0,Math.floor(Math.min(...poly.map(p=>p[1])))),y1=Math.min(H,Math.ceil(Math.max(...poly.map(p=>p[1]))));
+  if(x1-x0<2||y1-y0<2)continue;const [sc,sx]=cvs(x1-x0,y1-y0);sx.beginPath();poly.forEach((p,n)=>n?sx.lineTo(p[0]-x0,p[1]-y0):sx.moveTo(p[0]-x0,p[1]-y0));sx.closePath();
+  sx.save();sx.clip();sx.drawImage(comp,-x0,-y0);sx.restore();sx.strokeStyle='rgba(255,255,255,.55)';sx.lineWidth=1.2*P;sx.stroke();
+  const mx=(x0+x1)/2,my=(y0+y1)/2,dx=mx-C[0],dy=my-C[1],dl=Math.hypot(dx,dy)||1,sp=rnd(120,520)*P;
+  shards.push({c:sc,x0,y0,w:x1-x0,h:y1-y0,vx:dx/dl*sp,vy:dy/dl*sp-rnd(60,240)*P,rv:rnd(-5,5),del:k*.035+rnd(0,.03)})}
+ shatC.width=W;shatC.height=H;shatC.style.display='block';
+ // 後ろの場面をオーナーに切り替えてから描画を再開
+ crackC.style.opacity=0;$('#banner').className='';$('#banner').style.animationPlayState='';$('#vs').className='';
+ FOE=OWNER;FP=ownerParts;stage=2;BOSS.visible=false;glint.t=-1;glint.s.visible=false;OWNER.visible=true;OWNER.position.copy(BOSS_HOME);OWNER.rotation.set(0,0,0);ownerParts.body.rotation.set(0,0,0);ownerParts.shadow.visible=true;ownerParts.crack.visible=false;
+ debris.forEach(d=>scene.remove(d.m));debris.length=0;bossRim.color.set(0x7a5cff);bossRim.intensity=1.6;bossSpot.color.set(0xdfe2ff);bossA={mode:'idle',t:0};state='bossIn';
+ setCam('ownerFace');camPos.copy(camPosT);camLook.copy(camLookT);hitStop=0;slow=1;flickT=.35;
+ frozen=false;$('#flash').style.opacity=.75;AU.shatter();if(navigator.vibrate)try{navigator.vibrate([160,40,90])}catch(e){}
+ const t0=performance.now(),G=2600*P;
+ const anim=()=>{const t=(performance.now()-t0)/1000;shatX.clearRect(0,0,W,H);let alive=0;
+  shards.forEach(o=>{const u=Math.max(0,t-o.del);const x=o.x0+o.w/2+o.vx*u,y=o.y0+o.h/2+o.vy*u+.5*G*u*u;if(y-o.h>H+40)return;alive++;
+   shatX.save();shatX.globalAlpha=Math.max(0,Math.min(1,1.9-t));shatX.translate(x,y);shatX.rotate(o.rv*u);shatX.drawImage(o.c,-o.w/2,-o.h/2);shatX.restore()});
+  if(alive&&t<2){requestAnimationFrame(anim)}else{shatX.clearRect(0,0,W,H);shatC.style.display='none'}};anim();
+ later(1.05,()=>{banner(bt('nigasan'),'owner');AU.owner()});
+ later(2.9,()=>{setCam('bossAim');state='boss';$('#fightWrap').classList.remove('hide')})}
 // シェアカード用：店長の顔だけを別カメラで撮る（勝ち＝目を回した顔、負け＝怒り顔）
-const faceCam=new THREE.PerspectiveCamera(24,1,.05,30);
-function captureBossFace(win){try{const P=bossParts,bd=P.body,hd=P.head;
- const sv={v:BOSS.visible,p:BOSS.position.clone(),r:BOSS.rotation.clone(),bp:bd.position.clone(),br:bd.rotation.clone(),hr:hd.rotation.clone(),hp:hd.position.clone(),ms:P.mouth.scale.clone(),sh:P.shadow.visible,ch:postU.uChroma.value,fl:postU.uFlash.value,fk:postU.uFlick.value};
- if(win){BOSS.visible=true;BOSS.position.copy(BOSS_HOME);BOSS.rotation.set(0,0,0);bd.position.set(0,0,0);bd.rotation.set(0,0,0);hd.rotation.set(.06,0,.24);P.mouth.scale.set(1.25,1.9,1)}
- else{hd.rotation.set(-.08,0,0);P.mouth.scale.set(1.2,1.8,1)}
+const faceCam=new THREE.PerspectiveCamera(24,1,.05,30);const faceLight=new THREE.PointLight(0xfff0e0,0,4,1.5);scene.add(faceLight);
+function captureBossFace(win){try{const P=FP,bd=P.body,hd=P.head;
+ const sv={v:FOE.visible,p:FOE.position.clone(),r:FOE.rotation.clone(),bp:bd.position.clone(),br:bd.rotation.clone(),hr:hd.rotation.clone(),hp:hd.position.clone(),ms:P.mouth.scale.clone(),sh:P.shadow.visible,ch:postU.uChroma.value,fl:postU.uFlash.value,fk:postU.uFlick.value};
+ if(win){FOE.visible=true;FOE.position.copy(BOSS_HOME);FOE.rotation.set(0,0,0);bd.position.set(0,0,0);bd.rotation.set(0,0,0);hd.rotation.set(.06,0,.24);P.mouth.scale.set(1.25,stage===2?1.3:1.9,1);if(P.crack)P.crack.visible=true}
+ else{hd.rotation.set(-.08,0,0);P.mouth.scale.set(1.2,stage===2?1:1.8,1)}
  P.shadow.visible=false;scene.updateMatrixWorld(true);const hp=new THREE.Vector3();hd.getWorldPosition(hp);
  faceCam.aspect=camera.aspect;{const tH=.33/1.15;faceCam.fov=2*Math.atan(camera.aspect<1?tH/camera.aspect:tH)*180/Math.PI}faceCam.updateProjectionMatrix();faceCam.position.set(hp.x+.12,hp.y+.03,hp.z+1.15);faceCam.lookAt(hp.x,hp.y-.04,hp.z);
- postU.uChroma.value=.15;postU.uFlash.value=0;postU.uFlick.value=1;
- renderer.setRenderTarget(rt);renderer.render(scene,faceCam);renderer.setRenderTarget(null);renderer.render(postScene,postCam);
+ postU.uChroma.value=.15;postU.uFlash.value=0;postU.uFlick.value=1;faceLight.position.set(hp.x+.4,hp.y+.5,hp.z+1.2);faceLight.intensity=stage===2?1.6:0;
+ renderer.setRenderTarget(rt);renderer.render(scene,faceCam);faceLight.intensity=0;renderer.setRenderTarget(null);renderer.render(postScene,postCam);
  const dom=renderer.domElement,w=dom.width,h=dom.height,sq=Math.min(w,h),[c,x]=cvs(420,420);x.drawImage(dom,(w-sq)/2,(h-sq)/2,sq,sq,0,0,420,420);
- BOSS.visible=sv.v;BOSS.position.copy(sv.p);BOSS.rotation.copy(sv.r);bd.position.copy(sv.bp);bd.rotation.copy(sv.br);hd.rotation.copy(sv.hr);hd.position.copy(sv.hp);P.mouth.scale.copy(sv.ms);P.shadow.visible=sv.sh;
+ FOE.visible=sv.v;FOE.position.copy(sv.p);FOE.rotation.copy(sv.r);bd.position.copy(sv.bp);bd.rotation.copy(sv.br);hd.rotation.copy(sv.hr);hd.position.copy(sv.hp);P.mouth.scale.copy(sv.ms);P.shadow.visible=sv.sh;if(P.crack)P.crack.visible=false;
  postU.uChroma.value=sv.ch;postU.uFlash.value=sv.fl;postU.uFlick.value=sv.fk;
  renderer.setRenderTarget(rt);renderer.render(scene,camera);renderer.setRenderTarget(null);renderer.render(postScene,postCam);
  return {c,win}}catch(e){return null}}
-function resetBattle(){battle=false;bc=null;BOSS.visible=false;glint.t=-1;glint.s.visible=false;BOSS.rotation.set(0,0,0);bossA={mode:'off',t:0};bossSpot.intensity=0;bossRim.intensity=0;$('#vs').className='';$('#fightWrap').classList.add('hide');$('#dark').style.opacity=0;$('#banner').className='';if(wreck||ledStr!=='------')restoreMachine()}
+function resetBattle(){battle=false;bc=null;FOE.visible=false;BOSS.visible=false;OWNER.visible=false;FOE=BOSS;FP=bossParts;stage=1;frozen=false;pendingFreeze=null;shatC.style.display='none';bossRim.color.set(0xff3a20);bossSpot.color.set(0xffe2c0);['#gl','#crack','#banner','#vs'].forEach(q=>$(q).style.translate='');glint.t=-1;glint.s.visible=false;FOE.rotation.set(0,0,0);bossA={mode:'off',t:0};bossSpot.intensity=0;bossRim.intensity=0;$('#vs').className='';$('#fightWrap').classList.add('hide');$('#dark').style.opacity=0;$('#banner').className='';if(wreck||ledStr!=='------')restoreMachine()}
 function startCount(g,tier){state='count';setCam('count');count={g,tier,t:0,dur:1.15+tier*.13,shown:-1,lamp:-1,tickT:0};
  $('#readout').className='on';$('#num').textContent='0';$('#stamp').className='';$('#newrec').classList.remove('on')}
 function slamResult(){const unlockedBefore=unlocked;const {g,tier}=count;state='slam';drawLED(String(Math.round(g)).slice(-6),1.3);drawLamps(tier);
@@ -795,7 +940,11 @@ function slamResult(){const unlockedBefore=unlocked;const {g,tier}=count;state='
  if(tier>=8){ring(new THREE.Vector3(0,1.4,.6),false,26,1.4,tier>=10?0xffffff:tier>=9?0xff4fd8:0x5ef2ff,.05);emitSparks(new THREE.Vector3(0,2.06,.5),180+tier*30,4+tier*.3,PAL_RAIN);flickT=Math.max(flickT,.8+(tier-7)*.5)}
  lastResult={g:Math.round(g),tier,isNew};
  later(1.1,()=>{setCam('result');ro.classList.add('up');$('#stamp').className=''});
- later(document.getElementById('unlock').className==='go'||(!unlockedBefore&&unlocked)?3.2:2.2,()=>{pendingShot=frame=>buildShare(frame).then(showResult)})}
+ later(document.getElementById('unlock').className==='go'||(!unlockedBefore&&unlocked)?3.2:2.2,()=>{pendingShot=frame=>resultNow(frame)})}
+// 結果画面はすぐ出し、シェア画像は描画の負荷が落ち着いてから作る
+function resultNow(frame,face){const [c,x]=cvs(frame.width,frame.height);x.drawImage(frame,0,0);shareFile=null;$('#shot').removeAttribute('src');showResult();setTimeout(()=>buildShare(c,face),60)}
+let noiseTile=null;function noiseOverlay(x,w,h){if(!noiseTile){const [c,n]=cvs(160,160);const im=n.createImageData(160,160);for(let i=0;i<im.data.length;i+=4){const v=128+(Math.random()-.5)*60;im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=255}n.putImageData(im,0,0);noiseTile=c}
+ x.save();x.globalCompositeOperation='overlay';x.globalAlpha=.35;x.fillStyle=x.createPattern(noiseTile,'repeat');x.fillRect(0,0,w,h);x.restore()}
 function showResult(){const {g,tier}=lastResult,R=lastResult.R||RANKS[tier];state='result';
  const rr=$('#rRank');rr.textContent=R.r;rr.className='rk-'+R.r;$('#rTitle').textContent=R.t;$('#rComment').textContent=R.c;$('#rBest').textContent=fmt(best);
  const text=t('line',{g:fmt(g),r:R.r,t:R.t});
@@ -823,13 +972,13 @@ async function buildShare(frame,face){try{await document.fonts.ready}catch(e){}
  const rc={E:'#efe9de',D:'#efe9de',C:'#efe9de',B:'#d9e6ff',A:'#ffcc1a',S:'#ff9d2e',SS:'#ff5a36',EX:'#5ef2ff',CHAMP:'#ff4fd8',Z:'#8f8a80'}[R.r];
  if(face){const X0=840,Y0=40,S=300;x.save();x.shadowBlur=30;x.fillStyle='#000';x.fillRect(X0,Y0,S,S);x.shadowBlur=0;x.drawImage(face.c,X0,Y0,S,S);
   const bg=x.createLinearGradient(0,Y0+S-64,0,Y0+S);bg.addColorStop(0,'rgba(5,6,5,0)');bg.addColorStop(1,'rgba(5,6,5,.85)');x.fillStyle=bg;x.fillRect(X0,Y0+S-64,S,64);
-  x.fillStyle='#efe9de';x.textAlign='left';x.font='900 26px '+FF;x.fillText(bt('boss'),X0+16,Y0+S-16);
+  x.fillStyle='#efe9de';x.textAlign='left';x.font='900 26px '+FF;x.fillText(bt(stage===2?'owner':'boss'),X0+16,Y0+S-16);
   if(face.win){const lg=x.createLinearGradient(X0,0,X0+S,0);['#ffc6d6','#ffe6b6','#c6f3d6','#bfe2ff','#e0ceff'].forEach((cc,i)=>lg.addColorStop(i/4,cc));x.strokeStyle=lg}else x.strokeStyle='#e8261a';
   x.lineWidth=6;x.strokeRect(X0+3,Y0+3,S-6,S-6);
   if(face.win){// 半透明の×
    x.globalAlpha=.55;x.strokeStyle='#e8261a';x.lineCap='round';x.lineWidth=30;const m=52;x.beginPath();x.moveTo(X0+m,Y0+m);x.lineTo(X0+S-m,Y0+S-m);x.moveTo(X0+S-m,Y0+m);x.lineTo(X0+m,Y0+S-m);x.stroke();x.globalAlpha=1}
   else{// サムネ上部に「コラーッ‼︎」
-   const chars=[...bt('kora')];x.textAlign='left';x.textBaseline='alphabetic';
+   const chars=[...bt(stage===2?'nigasan':'kora')];x.textAlign='left';x.textBaseline='alphabetic';
    const lay=z=>{x.font='900 '+z+'px '+FF;let pen=0,L=Infinity,Rr=-Infinity,asc=0;const out=[];
     for(const ch of chars){const m=x.measureText(ch),nar=NARROW.test(ch),adv=nar?z*.34:m.width,ox=nar?(adv-m.width)/2:0;
      L=Math.min(L,pen+ox-m.actualBoundingBoxLeft);Rr=Math.max(Rr,pen+ox+m.actualBoundingBoxRight);asc=Math.max(asc,m.actualBoundingBoxAscent);out.push([ch,pen+ox]);pen+=adv}
@@ -843,12 +992,12 @@ async function buildShare(frame,face){try{await document.fonts.ready}catch(e){}
    x.shadowBlur=0;x.drawImage(tc,x0,y0,iw,PH-y0,X0+S/2-iw*sc/2,Y0+14,iw*sc,(PH-y0)*sc)}
   x.restore()}
  {let z=face?150:250;x.font=z+'px Anton, Impact, sans-serif';while(x.measureText(R.r).width>(face?300:R.r.length>3?340:420)&&z>80){z-=10;x.font=z+'px Anton, Impact, sans-serif'}}x.textAlign='right';
- if(R.r==='ESCAPE'){const lg=x.createLinearGradient(760,0,1150,0);['#ffc6d6','#ffe6b6','#c6f3d6','#bfe2ff','#e0ceff'].forEach((cc,i)=>lg.addColorStop(i/4,cc));x.fillStyle=lg}else if(R.r==='SSS'||R.r==='OVER'){const lg=x.createLinearGradient(780,0,1150,0);['#ff5a36','#ffcc1a','#7dffb5','#6fb6ff','#d27dff'].forEach((cc,i)=>lg.addColorStop(i/4,cc));x.fillStyle=lg}else x.fillStyle=rc;
+ if(R.r==='ESCAPE'||R.r==='OWNER'){const lg=x.createLinearGradient(760,0,1150,0);['#ffc6d6','#ffe6b6','#c6f3d6','#bfe2ff','#e0ceff'].forEach((cc,i)=>lg.addColorStop(i/4,cc));x.fillStyle=lg}else if(R.r==='SSS'||R.r==='OVER'){const lg=x.createLinearGradient(780,0,1150,0);['#ff5a36','#ffcc1a','#7dffb5','#6fb6ff','#d27dff'].forEach((cc,i)=>lg.addColorStop(i/4,cc));x.fillStyle=lg}else x.fillStyle=rc;
  x.fillText(R.r,1140,face?560:420);x.font='700 26px '+FF;x.fillStyle='#b8b2a6';x.fillText(t('rank'),1140,face?396:150);
  x.shadowBlur=0;x.textAlign='left';x.fillStyle='#efe9de';x.font='700 24px '+FF;x.fillText('#'+t('tag'),64,642);
  x.textAlign='right';x.fillStyle='#8f8a80';x.font='22px Anton, Impact, sans-serif';x.fillText(GAME_URL.replace('https://',''),1140,642);x.textAlign='left';
- grain(x,1200,675,14);
- shotURL=c.toDataURL('image/png');shareFile=null;c.toBlob(b=>{if(b)shareFile=new File([b],'finger-power.png',{type:'image/png'})},'image/png');$('#shot').src=shotURL;const sv=$('#saveImg');sv.href=shotURL;sv.classList.toggle('hide',TOUCH||IN_FRAME);$('#saveHint').textContent=IN_FRAME||TOUCH?t('hold'):t('btn')}
+ noiseOverlay(x,1200,675);
+ c.toBlob(b=>{if(!b)return;shareFile=new File([b],'finger-power.png',{type:'image/png'});try{if(shotURL)URL.revokeObjectURL(shotURL)}catch(e){}shotURL=URL.createObjectURL(b);$('#shot').src=shotURL;const sv=$('#saveImg');sv.href=shotURL},'image/png');const sv=$('#saveImg');sv.classList.toggle('hide',TOUCH||IN_FRAME);$('#saveHint').textContent=IN_FRAME||TOUCH?t('hold'):t('btn')}
 
 /* resize */
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);rt.setSize(Math.floor(w*PR),Math.floor(h*PR));postU.uRes.value.set(w*PR,h*PR);
@@ -857,7 +1006,7 @@ addEventListener('resize',resize);resize();
 
 /* ================= LOOP ================= */
 let last=performance.now();
-function loop(now){requestAnimationFrame(loop);let rdt=Math.min(.05,(now-last)/1000);last=now;
+function loop(now){requestAnimationFrame(loop);if(frozen){last=now;return}let rdt=Math.min(.05,(now-last)/1000);last=now;
  if(hitStop>0){hitStop-=rdt;timeScale=.025}else{slow=Math.min(1,slow+rdt*1.4);timeScale=slow}
  const dt=rdt*timeScale;T+=dt;
  for(let i=timers.length-1;i>=0;i--)if(T>=timers[i].at){const f=timers[i].fn;timers.splice(i,1);f()}
@@ -889,24 +1038,24 @@ function loop(now){requestAnimationFrame(loop);let rdt=Math.min(.05,(now-last)/1
     const ly=lowY(g);if(ly<0){g.position.y-=ly;o.land=1;o.qT=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),rnd(-.6,.6)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-Math.PI/2));AU.tick()}}
    else{g.quaternion.slerp(o.qT,1-Math.pow(.0005,dt));o.v.x*=Math.pow(.02,dt);o.v.z*=Math.pow(.02,dt);g.position.x+=o.v.x*dt*.4;g.position.z+=o.v.z*dt*.4;g.position.y-=lowY(g)}})}
  // boss
- if(BOSS.visible){bossA.t+=rdt;const a=bossA.t,bd=bossParts.body,h0=bossParts.hand0;
+ if(FOE.visible){bossA.t+=rdt;const a=bossA.t,bd=FP.body,h0=FP.hand0;
   bossSpot.intensity=lerp(bossSpot.intensity,bossA.mode==='grab'?3.2:2.4,.06);bossRim.intensity=lerp(bossRim.intensity,1.6,.05);
-  if(bossA.mode==='walk'){const k=easeOut(Math.min(1,a/.6));BOSS.position.lerpVectors(new THREE.Vector3(-3.6,0,2.6),BOSS_HOME,k);BOSS.rotation.y=.9*(1-k);
-   const sw=Math.sin(a*14)*.3*(1-k);bossParts.legs[0].rotation.x=sw;bossParts.legs[1].rotation.x=-sw;bd.position.y=Math.abs(Math.sin(a*14))*.035*(1-k)}
-  else{BOSS.rotation.y=0;bossParts.legs.forEach(l=>l.rotation.x*=.8);if(bossA.mode!=='stagger'&&bossA.mode!=='grab'&&bossA.mode!=='blast')BOSS.position.copy(BOSS_HOME)}
+  if(bossA.mode==='walk'){const k=easeOut(Math.min(1,a/.6));FOE.position.lerpVectors(new THREE.Vector3(-3.6,0,2.6),BOSS_HOME,k);FOE.rotation.y=.9*(1-k);
+   const sw=Math.sin(a*14)*.3*(1-k);FP.legs[0].rotation.x=sw;FP.legs[1].rotation.x=-sw;bd.position.y=Math.abs(Math.sin(a*14))*.035*(1-k)}
+  else{FOE.rotation.y=0;FP.legs.forEach(l=>l.rotation.x*=.8);if(bossA.mode!=='stagger'&&bossA.mode!=='grab'&&bossA.mode!=='blast')FOE.position.copy(BOSS_HOME)}
   bd.scale.set(1,1+Math.sin(now*.003)*.01,1);
-  const shout=bossA.mode==='shout'?Math.max(0,1-Math.max(0,a-1.3)*2):0;bossParts.mouth.scale.set(1+shout*.25,1+shout*1.1,1);
-  bossParts.head.position.x=shout?rnd(-.01,.01):0;bossParts.head.rotation.x=-shout*.12;bd.position.x=(bossA.mode==='idle'||bossA.mode==='shout')?Math.sin(now*.06)*.004:0;
-  const hzz=bossA.mode==='recoil'?-.14*Math.exp(-a*5)*Math.cos(a*18):0;bossParts.hand.position.z=h0.z+hzz;
-  bossParts.glow.material.opacity=state==='aim'&&battle?.3+Math.sin(now*.008)*.15:bossParts.glow.material.opacity*.9;
-  if(bossA.mode==='stagger'){const k=easeOut(Math.min(1,a/.5));BOSS.position.set(Math.sin(a*3.2)*.06,0,BOSS_HOME.z-.32*k);bd.rotation.x=-.13*k+Math.sin(a*5)*.03;bd.rotation.z=Math.sin(a*2.6)*.06;
-   bossParts.head.rotation.z=Math.sin(a*4.4)*.18;bossParts.head.rotation.x=.1*k}
-  else if(bossA.mode==='blast'){const c=new THREE.Vector3(.8*a,1.1+9*a-1.5*a*a,BOSS_HOME.z-9*a);BOSS.rotation.set(-11*a,0,2.2*a);
-   BOSS.position.copy(c).sub(new THREE.Vector3(0,1.1,0).applyEuler(BOSS.rotation));const fl=Math.sin(a*30)*.5;bossParts.legs[0].rotation.x=fl;bossParts.legs[1].rotation.x=-fl;
+  const shout=bossA.mode==='shout'?Math.max(0,1-Math.max(0,a-1.3)*2):0;FP.mouth.scale.set(1+shout*.25,1+shout*1.1,1);
+  FP.head.position.x=shout?rnd(-.01,.01):0;FP.head.rotation.x=-shout*.12;bd.position.x=(bossA.mode==='idle'||bossA.mode==='shout')?Math.sin(now*.06)*.004:0;
+  const hzz=bossA.mode==='recoil'?-.14*Math.exp(-a*5)*Math.cos(a*18):0;FP.hand.position.z=h0.z+hzz;
+  FP.glow.material.opacity=state==='aim'&&battle?.3+Math.sin(now*.008)*.15:FP.glow.material.opacity*.9;
+  if(bossA.mode==='stagger'){const k=easeOut(Math.min(1,a/.5));FOE.position.set(Math.sin(a*3.2)*.06,0,BOSS_HOME.z-.32*k);bd.rotation.x=-.13*k+Math.sin(a*5)*.03;bd.rotation.z=Math.sin(a*2.6)*.06;
+   FP.head.rotation.z=Math.sin(a*4.4)*.18;FP.head.rotation.x=.1*k}
+  else if(bossA.mode==='blast'){const c=new THREE.Vector3(.8*a,1.1+9*a-1.5*a*a,BOSS_HOME.z-9*a);FOE.rotation.set(-11*a,0,2.2*a);
+   FOE.position.copy(c).sub(new THREE.Vector3(0,1.1,0).applyEuler(FOE.rotation));const fl=Math.sin(a*30)*.5;FP.legs[0].rotation.x=fl;FP.legs[1].rotation.x=-fl;
    if(Math.random()<.6)emitSparks(c,6,1.2,PAL_RAIN);
-   if(c.y>5.9){BOSS.visible=false;glint.s.position.copy(c);glint.t=0;glint.s.visible=true;AU.twinkle()}}
-  else if(bossA.mode==='grab'){const k=easeOut(Math.min(1,a/.45));BOSS.position.set(0,0,lerp(BOSS_HOME.z,3.3,k));bossParts.hand.position.z=h0.z+.4*k;bd.rotation.x=.18*k}
-  else if(bossA.mode!=='walk'){bd.rotation.x=0;bd.rotation.z=0;bd.position.z=0;bd.position.y=0;if(!shout)bossParts.head.rotation.set(0,0,0)}}
+   if(c.y>5.9){FOE.visible=false;glint.s.position.copy(c);glint.t=0;glint.s.visible=true;AU.twinkle()}}
+  else if(bossA.mode==='grab'){const k=easeOut(Math.min(1,a/.45));FOE.position.set(0,0,lerp(BOSS_HOME.z,3.3,k));FP.hand.position.z=h0.z+.4*k;bd.rotation.x=.18*k}
+  else if(bossA.mode!=='walk'){bd.rotation.x=0;bd.rotation.z=0;bd.position.z=0;bd.position.y=0;if(!shout)FP.head.rotation.set(0,0,0)}}
  if(glint.t>=0){glint.t+=rdt;const k=glint.t/.7,sc=k<.25?k/.25*1.4:1.4*(1-(k-.25)/.75);glint.s.scale.set(sc,sc,1);glint.s.material.rotation=glint.t*3;if(k>=1){glint.t=-1;glint.s.visible=false}}
  // battle count
  if(bc&&state==='bcount'){bc.t+=dt;const p=clamp(bc.t/bc.dur,0,1),e=easeExpo(p);$('#vsYou').textContent=fmt(bc.g*e);bc.tick-=rdt;if(bc.tick<=0&&p<1){AU.tick();bc.tick=.04}
@@ -950,7 +1099,8 @@ function loop(now){requestAnimationFrame(loop);let rdt=Math.min(.05,(now-last)/1
  postU.uTime.value=now/1000;postU.uChroma.value=chroma;postU.uFlash.value=flash*.8;postU.uFlick.value=.85+.15*flick;postU.uWarp.value=.08+chroma*.25;
  const fe=$('#flash');if(+fe.style.opacity>0)fe.style.opacity=Math.max(0,+fe.style.opacity-rdt*3.2);
  renderer.setRenderTarget(rt);renderer.render(scene,camera);renderer.setRenderTarget(null);renderer.render(postScene,postCam);
- if(pendingShot){const cb=pendingShot;pendingShot=null;cb(renderer.domElement)}}
+ if(pendingShot){const cb=pendingShot;pendingShot=null;cb(renderer.domElement)}
+ if(pendingFreeze){const cb=pendingFreeze;pendingFreeze=null;cb(renderer.domElement)}}
 requestAnimationFrame(loop);
 const ld=$('#loading');setTimeout(()=>{ld.style.opacity=0;setTimeout(()=>ld.remove(),500)},350);
 document.fonts&&document.fonts.ready.then(()=>{drawSign();drawLED();drawLamps(lampLv);if(window._stencil){const c=window._stencil.userData.stencil,x=c.getContext('2d');x.clearRect(0,0,1024,256);x.fillStyle='rgba(225,220,205,.5)';x.font='900 190px "Noto Sans JP",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('地下二階',512,128);grain(x,1024,256,60);window._stencil.material.map.needsUpdate=true}});
@@ -960,7 +1110,7 @@ if(DEBUG){const w=document.createElement('div');w.id='dbgWrap';const tg=document
  const add=(tx,fn)=>{const b=document.createElement('button');b.textContent=tx;b.onclick=e=>{e.stopPropagation();fn()};d.appendChild(b)};
  RANKS.forEach((r,i)=>{if(i>10)return;add(r.r,()=>{if(state==='aim'&&!battle){doTap(r.min+rnd(0,(i<10?RANKS[i+1].min:BREAK_AT+1)-r.min));d.classList.add('hide')}else showToast('叩く画面で押してください')})});
  add('BREAK',()=>{if(state==='aim'&&!battle){if(!unlocked){unlocked=true;try{localStorage.setItem('fp_unlock','1')}catch(e){}drawLamps(lampLv)}doTap(rnd(1000000,1080000));d.classList.add('hide')}else showToast('叩く画面で押してください')});
- add('WIN',()=>{if(state==='aim'&&battle){doTap(Math.min(1999999,bossG+rnd(5000,120000)));d.classList.add('hide')}else showToast('店長戦の叩く画面で押してください')});
+ add('WIN',()=>{if(state==='aim'&&battle){doTap(Math.min(stage===2?2999999:1999999,bossG+rnd(5000,120000)));d.classList.add('hide')}else showToast('店長戦の叩く画面で押してください')});
  add('LOSE',()=>{if(state==='aim'&&battle){doTap(bossG-rnd(5000,200000));d.classList.add('hide')}else showToast('店長戦の叩く画面で押してください')});
  add('LOCK',()=>{unlocked=false;try{localStorage.removeItem('fp_unlock')}catch(e){}drawLamps(-1);showToast('LOCKED')});
  add('UNLOCK',()=>{unlocked=true;try{localStorage.setItem('fp_unlock','1')}catch(e){}drawLamps(lampLv);showToast('UNLOCKED')});
