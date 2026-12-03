@@ -442,7 +442,7 @@ function finish(){
   if(sess.key!=='c'&&!S.done[sess.key]){S.done[sess.key]=1;const n=NEXT[sess.key];unl.push((n==='c'?T('custom'):fmtMin(n))+' '+T('unlocked'))}
   const after=danIdx(S.xp);if(after>before){unl.unshift(T('promo')+' '+danName(after));SKIN_DAN.forEach((d,i)=>{if(d>before&&d<=after)unl.push(skinName(i)+' '+T('unlocked'))})}
   const pool=(sess.zat<=2?Q_CALM:Q_REST).filter(i=>i!==S.lastQ);const qi=pool[Math.random()*pool.length|0];S.lastQ=qi;save();
-  lastRes={r,gain,zat:sess.zat,min:sess.min,qi,dan:after,unl};renderResult();state='result';camPos.set(0,13,48);camTgt.set(0,1.5,0);show('#hud',false);show('#result',true);
+  lastRes={r,gain,zat:sess.zat,min:sess.min,qi,dan:after,unl};renderResult();prepShare();state='result';camPos.set(0,13,48);camTgt.set(0,1.5,0);show('#hud',false);show('#result',true);
   if(navigator.vibrate)try{navigator.vibrate(30)}catch(e){}}
 function renderResult(){const R=lastRes,q=Q[R.qi];
   $('#rTime').textContent=fmtMin(R.min);$('#qK').textContent=q[0];
@@ -452,6 +452,7 @@ function renderResult(){const R=lastRes,q=Q[R.qi];
   if(di<XPT.length-1){const a=XPT[di],b=XPT[di+1];$('#rDanSub').textContent=T('next')+' '+(b-S.xp)+' XP';$('#rBar').style.width='0';requestAnimationFrame(()=>requestAnimationFrame(()=>$('#rBar').style.width=((S.xp-a)/(b-a)*100)+'%'))}else{$('#rDanSub').textContent=T('max');$('#rBar').style.width='100%'}
   $('#rUnl').innerHTML='';R.unl.forEach(u=>{const s=document.createElement('span');s.textContent=u;$('#rUnl').appendChild(s)});
   const txt=T('shareA',{t:fmtMin(R.min)})+'\n'+T('shareB',{r:R.r,z:R.zat,d:danName(di)})+'\n「'+q[0]+'」';
+  $('#btnX').dataset.text=txt;
   $('#btnX').href='https://x.com/intent/post?text='+encodeURIComponent(txt)+'&url='+encodeURIComponent(SHARE_URL)+'&hashtags='+encodeURIComponent('セロ活')}
 
 /* 結果画像 */
@@ -474,8 +475,13 @@ async function makeCard(){try{if(document.fonts)await document.fonts.ready}catch
   cols.forEach(([a,b],i)=>{const cx=X0+i*cw;x.fillStyle='rgba(239,233,222,.5)';x.font='500 28px '+G;x.fillText(a,cx,sy+26);x.fillStyle=i===2&&R.r[0]==='S'?'#dcb76c':'#efe9de';x.font='800 '+(i===2?88:64)+'px '+M;x.fillText(b,cx,sy+66)});
   x.fillStyle='#efe9de';x.font='800 40px '+M;x.fillText(danName(danIdx(S.xp)),X0,sy+200);
   x.fillStyle='rgba(239,233,222,.5)';x.font='500 28px '+G;x.fillText('#セロ活   uimemocho.github.io',X0,H-70);
-  return c.toDataURL('image/png')}
-$('#btnImg').addEventListener('click',async()=>{knock();$('#shot').src=await makeCard();$('#imgView').classList.add('open')});
+  return c}
+const IN_FRAME=(()=>{try{return window.self!==window.top}catch(e){return true}})();
+let shareFile=null,cardURL='';
+function prepShare(){shareFile=null;cardURL='';makeCard().then(c=>{cardURL=c.toDataURL('image/png');c.toBlob(b=>{if(b)try{shareFile=new File([b],'sero-katsu.png',{type:'image/png'})}catch(e){}},'image/png')})}
+$('#btnImg').addEventListener('click',async()=>{knock();if(!cardURL)cardURL=(await makeCard()).toDataURL('image/png');$('#shot').src=cardURL;$('#imgView').classList.add('open')});
+$('#btnX').addEventListener('click',e=>{if(!shareFile||IN_FRAME||!navigator.canShare)return;let ok=false;try{ok=navigator.canShare({files:[shareFile]})}catch(err){}
+  if(!ok)return;e.preventDefault();navigator.share({files:[shareFile],text:$('#btnX').dataset.text+'\n'+SHARE_URL+' #セロ活'}).catch(err=>{if(err&&err.name==='AbortError')return;location.href=$('#btnX').href})});
 $('#imgClose').addEventListener('click',()=>$('#imgView').classList.remove('open'));
 
 /* 設定 */
@@ -484,7 +490,7 @@ function syncSet(){$('#tgSound').textContent=S.sound?T('on'):T('off');$('#tgSoun
 $('#btnSet').addEventListener('click',()=>{initAudio();knock();syncSet();$('#setM').classList.add('open')});
 $('#setClose').addEventListener('click',()=>$('#setM').classList.remove('open'));
 $('#tgSound').addEventListener('click',()=>{S.sound=S.sound?0:1;save();if(master)master.gain.value=S.sound?.9:0;syncSet()});
-$('#selLang').addEventListener('change',e=>{lang=S.lang=e.target.value;save();applyI18n();renderHome();syncSet();if(lastRes&&state==='result')renderResult()});
+$('#selLang').addEventListener('change',e=>{lang=S.lang=e.target.value;save();applyI18n();renderHome();syncSet();if(lastRes&&state==='result'){renderResult();prepShare()}});
 
 /* debug (#debug) */
 if(location.hash==='#debug'){const d=$('#dbg');d.style.display='flex';[['x1',()=>SPD=1],['x30',()=>SPD=30],['x120',()=>SPD=120],['+500XP',()=>{S.xp+=500;save();renderHome()}],['ALL',()=>{S.done={1:1,3:1,5:1,10:1};S.xp=Math.max(S.xp,2200);save();renderHome()}],['RESET',()=>{S=JSON.parse(JSON.stringify(DEF));save();buildBowl(0);renderHome()}]].forEach(([l,f])=>{const b=document.createElement('button');b.textContent=l;b.onclick=f;d.appendChild(b)})}
