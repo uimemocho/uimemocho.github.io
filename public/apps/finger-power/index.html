@@ -537,11 +537,13 @@ const T={
 let bar=0;
 function sched(){const a=AU.ctx;if(!a||!cur)return;const tr=T[cur],sd=60/tr.bpm/4;while(nextT<a.currentTime+.15){const s=step%16,b=Math.floor(step/16)%tr.bars;let t=nextT;if(s%2===1)t+=sd*tr.swing;
   try{tr.fn(a,curG,s,b,t,sd,bar)}catch(e){}step++;if(step%16===0)bar++;nextT+=sd}}
-function play(name){const a=ensure();if(!a||!T[name])return;if(cur===name)return;stop(.6);cur=name;curG=a.createGain();curG.gain.setValueAtTime(0,a.currentTime);curG.gain.linearRampToValueAtTime(T[name].vol,a.currentTime+.8);curG.connect(bus);
+function play(name){const a=ensure();if(!a||!T[name])return;duck(false);if(cur===name)return;stop(.6);cur=name;curG=a.createGain();curG.gain.setValueAtTime(0,a.currentTime);curG.gain.linearRampToValueAtTime(T[name].vol,a.currentTime+.8);curG.connect(bus);
  step=0;bar=0;nextT=a.currentTime+.08;clearInterval(timer);timer=setInterval(sched,25);sched()}
 function stop(fade=.8){const a=AU.ctx;if(curG&&a){const g=curG;g.gain.cancelScheduledValues(a.currentTime);g.gain.setValueAtTime(g.gain.value,a.currentTime);g.gain.linearRampToValueAtTime(0,a.currentTime+Math.max(.02,fade));setTimeout(()=>{try{g.disconnect()}catch(e){}},fade*1000+600)}
  cur=null;curG=null;clearInterval(timer);timer=null}
-return {play,stop,get cur(){return cur}}})();
+// センサー判定中はBGMを消す（スピーカーの振動が加速度センサーに乗るため）
+let ducked=false;function duck(on){const a=AU.ctx;if(!a||!bus||ducked===on)return;ducked=on;const g=bus.gain;g.cancelScheduledValues(a.currentTime);g.setValueAtTime(g.value,a.currentTime);g.linearRampToValueAtTime(on?0:.34,a.currentTime+(on?.12:.8))}
+return {play,stop,duck,get cur(){return cur}}})();
 // 最初のタップで音を有効にして、タイトル曲を流す
 {const kick=()=>{AU.init();if(AU.ctx&&AU.ctx.state==='suspended')AU.ctx.resume();if(state==='title'&&!MUS.cur)MUS.play('title');window.removeEventListener('click',kick);window.removeEventListener('touchend',kick)};window.addEventListener('click',kick);window.addEventListener('touchend',kick)}
 
@@ -1043,12 +1045,12 @@ $('#muteBtn').onclick=e=>{e.stopPropagation();AU.mute(!AU.muted);$('#muteBtn').t
 $('#startBtn').onclick=async()=>{AU.init();if(AU.ctx&&AU.ctx.state==='suspended')AU.ctx.resume();
  if(mode==='sensor'){const ok=await enableMotion();const t0=performance.now();await new Promise(r=>setTimeout(r,700));if(!ok||motionSeen<t0){if(!GAUGE_OK){showToast(t('noSensor'));return}setMode('gauge');showToast(t('fallback'))}}
  $('#title').classList.add('hide');$('#hud').classList.add('on');state='intro';setCam('aim');later(1.1,toAim)};
-function toAim(){state='aim';if(!battle)MUS.play('title');$('#prompt').classList.remove('hide');$('#gauge').classList.toggle('hide',mode!=='gauge');
+function toAim(){state='aim';if(!battle)MUS.play('title');if(mode==='sensor')MUS.duck(true);$('#prompt').classList.remove('hide');$('#gauge').classList.toggle('hide',mode!=='gauge');
  $('#promptSub').textContent=mode==='gauge'?'':t('promptSub');$('#tapzone').classList.add('on');const hw=$('#howto');hw.classList.add('on');clearTimeout(hw._t);hw._t=setTimeout(()=>hw.classList.remove('on'),2800);gaugePhase=0;if(!battle){drawLED('------',1);drawLamps(-1)}}
 $('#tapzone').addEventListener('pointerdown',e=>{if(state!=='aim')return;e.preventDefault();doTap()});
 function doTap(forced){state='strike';$('#howto').classList.remove('on');$('#tapzone').classList.remove('on');$('#prompt').classList.add('hide');AU.whoosh();
  const t0=performance.now();strike={t:0,grams:null,hit:false,rec:0};
- if(forced!=null)strike.grams=forced;else if(mode==='gauge')strike.grams=battle?battleGauge(gaugeV):measureGauge(gaugeV);else setTimeout(()=>{strike.grams=measureSensor(t0)},190)}
+ if(forced!=null)strike.grams=forced;else if(mode==='gauge')strike.grams=battle?battleGauge(gaugeV):measureGauge(gaugeV);else setTimeout(()=>{strike.grams=measureSensor(t0);MUS.duck(false)},190)}
 
 function doImpact(g){if(battle)return battleImpact(g);
  if(g>BREAK_AT){if(unlocked)return breakImpact(g);g=BREAK_AT}
