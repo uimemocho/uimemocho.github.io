@@ -3935,9 +3935,15 @@ $('#mpEnter').onclick=async()=>{const n=cleanName($('#mpGuestName').value),c=Str
 $('#mpWaitLeave').onclick=()=>{mpLeave();showPanel('#evRole')};
 function guestWatch(){if(!MP.room||MP.host)return;if(Date.now()-MP.hostSeen>12000){showToast(et('hostGone'));mpLeave();if(EV.on)evExit();showPanel(null)}}
 function guestOnPeers(ps){const h=ps.find(p=>!p.isMe&&p.presence.role==='h');if(!h)return;MP.hostSeen=Date.now();const st=h.presence.s;if(!st||typeof st!=='object')return;
- if(st.v===MP.lastV)return;MP.lastV=st.v;MP.st=st;
+ if(st.v===MP.lastV){guestPeek(ps);return}MP.lastV=st.v;MP.st=JSON.parse(JSON.stringify(st));if(st.ph==='play'&&MP.playing&&guestPeek(ps,true))return;
  if(st.ph==='lobby'){$('#mpWaitStat').textContent=et('joined');renderList($('#mpWaitList'),Array.isArray(st.lob)?st.lob:[],h.peer);return}
  if(!MP.playing)mpEnterPlay();else mpApply()}
+// 挑戦者本人の結果・構えを主催者の中継を待たずに直接拾う（1往復ぶん速くなる）
+function guestPeek(ps,quiet){const st=MP.st;if(!st||st.ph!=='play'||!MP.playing)return false;const cur=st.ord[st.idx];if(!cur||cur.i===MP.myId)return false;
+ const p=ps.find(x=>x.peer===cur.i);if(!p)return false;const pr=p.presence;let ch=false;
+ if(pr.r&&pr.r.x===st.idx&&pr.r.rd===st.rd&&!st.res[st.idx]){st.res[st.idx]=[pr.r.g,pr.r.k];ch=true}
+ if(pr.a&&pr.a.x===st.idx&&pr.a.rd===st.rd&&st.aim!==st.idx){st.aim=st.idx;ch=true}
+ if(ch||quiet)mpApply();return true}
 // ----- play (共通) -----
 let motionAsked=false;async function mpMotion(){if(motionAsked)return;motionAsked=true;try{await enableMotion()}catch(e){}}
 function mpEnterPlay(){MP.playing=true;EV.on=true;EV.multi=true;MP.busy=-1;MP.done=-1;MP.revealed='';showPanel(null);$('#title').classList.add('hide');$('#hud').classList.add('on');setCam('aim');drawLamps(-1);mpApply()}
@@ -3955,18 +3961,19 @@ function mpApply(){const st=MP.st;if(!st||!MP.playing)return;if(MP.replaying){MP
  if(!mine&&r&&MP.revealed!==key){MP.revealed=key;return startReplay(r)}
  mpTurn()}
 function startReplay(r){const st=MP.st;$('#evTurn').classList.remove('on');MP.spect=true;MP.replaying=true;MP.showIdx=st.idx;evHud();setCam('aim');state='aim';
- setTimeout(()=>{try{doTap(r[0])}catch(e){MP.replaying=false}},380);setTimeout(()=>{if(MP.replaying){MP.replaying=false;if(MP.pending){MP.pending=false;mpApply()}}},12000)}
-function mpSpectDone(){if(!MP.spect)return;$('#evNext').classList.toggle('hide',!MP.host);$('#evRedo').classList.add('hide');MP.replaying=false;if(MP.pending){MP.pending=false;setTimeout(mpApply,1800)}}
+ setTimeout(()=>{try{doTap(r[0])}catch(e){MP.replaying=false}},150);setTimeout(()=>{if(MP.replaying){MP.replaying=false;if(MP.pending){MP.pending=false;mpApply()}}},12000)}
+function mpSpectDone(){if(!MP.spect)return;$('#evNext').classList.toggle('hide',!MP.host);$('#evRedo').classList.add('hide');MP.replaying=false;if(MP.pending){MP.pending=false;setTimeout(mpApply,700)}}
 function mpTurn(){const st=MP.st,cur=st.ord[st.idx],mine=cur.i===MP.myId,r=st.res[st.idx];state='evTurn';evHud();
  $('#etNo').textContent=et('turn')+' '+(st.idx+1)+' / '+st.ord.length;$('#etName').textContent=cur.n;fitName($('#etName'));
  const n=st.ord[st.idx+1];$('#etNext').textContent=n?et('next')+'：'+n.n:'';const L=leader();$('#etLead').textContent=L?et('lead')+'  '+L.name+'  '+fmt(L.g)+'g':'';
- const showGo=mine&&MP.done!==st.idx;$('#etGo').classList.toggle('hide',!showGo);
+ const key=st.rd+':'+st.idx;if(mine&&MP.done===key&&!r&&Date.now()-(MP.doneAt||0)>10000)MP.done=-1;const showGo=mine&&MP.done!==key;
+ clearTimeout(MP.stuckT);if(mine&&!showGo&&!r)MP.stuckT=setTimeout(()=>{if(MP.playing&&state==='evTurn')mpTurn()},10500);$('#etGo').classList.toggle('hide',!showGo);
  const wm=$('#etWaitMsg');wm.classList.toggle('hide',showGo);wm.textContent=showGo?'':mine?et('waitHost'):r?'':st.aim===st.idx?et('aiming',{name:cur.n}):et('waitTurn',{name:cur.n});
  if(showGo)$('#etNo').textContent=et('yourTurn');
  const rb=$('#etRes');if(r){rb.classList.remove('hide');$('#etResG').textContent=fmt(r[0])+' g';const R=RANKS[r[1]]||RANKS[0];$('#etResR').textContent=R.r;$('#etResR').className='rk-'+R.r;
 }else rb.classList.add('hide');
  $('#etSkip').classList.toggle('hide',!MP.host);$('#etQuit').textContent=MP.host?et('quit'):et('leave');EV.quitArm=0;$('#evTurn').classList.add('on')}
-function mpRecord(g,tier){const st=MP.st;if(!st)return;const cu=st.ord[st.idx];if(!cu||cu.i!==MP.myId||MP.busy!==st.idx)return;MP.spect=false;MP.done=st.idx;if(MP.host){st.res[st.idx]=[g,tier];hostPush()}else MP.room&&MP.room.presence({r:{x:st.idx,g,k:tier,rd:st.rd}})}
+function mpRecord(g,tier){const st=MP.st;if(!st)return;const cu=st.ord[st.idx];if(!cu||cu.i!==MP.myId||MP.busy!==st.idx)return;MP.spect=false;MP.done=st.rd+':'+st.idx;MP.doneAt=Date.now();if(MP.host){st.res[st.idx]=[g,tier];hostPush()}else MP.room&&MP.room.presence({r:{x:st.idx,g,k:tier,rd:st.rd}})}
 function mpNext(){const st=MP.st;evClearStage();MP.busy=-1;if(MP.host){hostAdvance();return}MP.room&&MP.room.presence({nx:{x:st.idx,rd:st.rd}});mpTurn()}
 function mpLeave(){clearInterval(MP.hostTimer);if(MP.room){try{MP.room.leave()}catch(e){}}MP.room=null;MP.st=null;MP.lastV=-1;MP.playing=false;EV.multi=false}
 // 既存ハンドラの差し替え（複数端末モードのときだけ分岐）
