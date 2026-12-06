@@ -3916,10 +3916,10 @@ const roomURL=c=>{const u=shareURL();return u+(u.includes('?')?'&':'?')+'room='+
 const newSt=()=>({ph:'lobby',idx:0,ord:[],res:{},rd:0,lob:[],v:1});
 function hostPush(){if(!MP.room)return;MP.st.v++;MP.room.presence({role:'h',n:MP.name,s:MP.st})}
 function hostMembers(){const ps=MP.room?MP.room.peers().filter(p=>!p.isMe&&p.presence.role==='g'&&p.presence.n):[];const m=ps.map(p=>({i:p.peer,n:cleanName(p.presence.n)}));if(MP.self&&MP.name)m.unshift({i:MP.myId,n:MP.name});return m}
-function setWait(el,txt,aim){el.textContent=txt||'';el.classList.toggle('waitTxt',!!txt);el.classList.toggle('aim',!!aim);if(txt){const d=document.createElement('i');d.className='wdots';for(let k=0;k<3;k++)d.appendChild(document.createElement('b'));el.appendChild(d)}}
+function setWait(el,txt,aim){txt=String(txt||'').replace(/(…|\.{3}|。)+$/,'');el.textContent=txt;el.classList.toggle('waitTxt',!!txt);el.classList.toggle('aim',!!aim);if(txt){const d=document.createElement('i');d.className='wdots';for(let k=0;k<3;k++)d.appendChild(document.createElement('b'));el.appendChild(d)}}
 function joinBand(names){const b=$('#joinBand');b.textContent=et('joinedName',{name:names.join('、')});b.classList.remove('on');void b.offsetWidth;b.classList.add('on');try{AU.slam(1)}catch(e){}}
-function renderList(ol,list,hostId){const first=!ol._seen,seen=ol._seen||(ol._seen=new Set()),nw=[];ol.textContent='';if(!list.length){ol._seen=ol._seen||new Set();ol._seen.clear();const li=document.createElement('li');li.className='empty';setWait(li,et('noOne'));ol.appendChild(li);return}
- list.forEach(p=>{const li=document.createElement('li');const s=document.createElement('span');s.textContent=p.n;li.appendChild(s);if(p.i===MP.myId){const e=document.createElement('em');e.className='me';e.textContent=et('meTag');li.appendChild(e)}if(p.i===hostId){const e=document.createElement('em');e.textContent=et('hostTag');li.appendChild(e)}if(!seen.has(p.i)){seen.add(p.i);li.classList.add('pop');if(!first&&p.i!==MP.myId)nw.push(p.n)}ol.appendChild(li)});if(nw.length)joinBand(nw)}
+function renderList(ol,list,hostId){const first=!MP.host&&!ol._ready,seen=ol._seen||(ol._seen=new Set()),nw=[];ol.textContent='';if(!list.length){ol._seen=ol._seen||new Set();ol._seen.clear();const li=document.createElement('li');li.className='empty';setWait(li,et('noOne'));ol.appendChild(li);return}
+ list.forEach(p=>{const li=document.createElement('li');const s=document.createElement('span');s.textContent=p.n;li.appendChild(s);if(p.i===MP.myId){const e=document.createElement('em');e.className='me';e.textContent=et('meTag');li.appendChild(e)}if(p.i===hostId){const e=document.createElement('em');e.textContent=et('hostTag');li.appendChild(e)}if(!seen.has(p.i)){seen.add(p.i);li.classList.add('pop');if(!first&&p.i!==MP.myId&&p.i!==hostId)nw.push(p.n)}ol.appendChild(li)});if(!ol._ready&&(MP.host||list.some(p=>p.i===MP.myId))){ol._ready=true;ol._readyAt=Date.now()}if(nw.length&&(MP.host||Date.now()-(ol._readyAt||0)>3000))joinBand(nw)}
 function hostLobbyUI(){const m=hostMembers();renderList($('#mpList'),m,MP.myId);$('#mpCnt').textContent=et('people',{n:m.length});$('#mpStart').disabled=m.length<2;
  $('#mpSelf').textContent=MP.self?et('joinSelfOn'):et('joinSelf');$('#mpSelf').classList.toggle('on',MP.self);
  const lob=JSON.stringify(m);if(MP.st&&MP.st.ph==='lobby'&&JSON.stringify(MP.st.lob)!==lob){MP.st.lob=m;hostPush()}}
@@ -3942,10 +3942,10 @@ function hostOnPeers(ps){if(!MP.st)return;if(MP.st.ph==='lobby'){hostLobbyUI();r
  if(ch){hostPush();mpApply()}}
 // ----- guest -----
 $('#mpEnter').onclick=async()=>{const n=cleanName($('#mpGuestName').value),c=String($('#mpCodeIn').value||'').replace(/\D/g,'');
- if(!n){$('#mpJoinErr').textContent=et('needName');return}if(!/^[1-9]\d{3}$/.test(c)){$('#mpJoinErr').textContent=et('needCode');return}
- AU.init();await mpMotion();lsSet('fp_mp_name',n);mpLeave();MP.host=false;MP.name=n;MP.code=c;$('#mpJoinErr').textContent=et('conn');
- try{MP.room=await fpRoom(c)}catch(e){$('#mpJoinErr').textContent=et('connFail');return}
- MP.myId=MP.room.id;MP.room.presence({role:'g',n});$('#mpWaitCode').textContent=c;setWait($('#mpWaitStat'),et('entering'));renderList($('#mpWaitList'),[{i:MP.myId,n}],'');showPanel('#mpWait');
+ if(!n){setWait($('#mpJoinErr'),'');$('#mpJoinErr').textContent=et('needName');return}if(!/^[1-9]\d{3}$/.test(c)){setWait($('#mpJoinErr'),'');$('#mpJoinErr').textContent=et('needCode');return}
+ AU.init();await mpMotion();lsSet('fp_mp_name',n);mpLeave();MP.host=false;MP.name=n;MP.code=c;setWait($('#mpJoinErr'),et('conn'));
+ try{MP.room=await fpRoom(c)}catch(e){setWait($('#mpJoinErr'),'');$('#mpJoinErr').textContent=et('connFail');return}
+ MP.myId=MP.room.id;MP.room.presence({role:'g',n});$('#mpWaitCode').textContent=c;$('#mpWaitList')._ready=false;setWait($('#mpWaitStat'),et('entering'));renderList($('#mpWaitList'),[{i:MP.myId,n}],'');showPanel('#mpWait');
  MP.hostSeen=Date.now();{const rm=MP.room;rm.onPeers(ps=>{if(rm===MP.room)guestOnPeers(ps)})}clearInterval(MP.hostTimer);MP.hostTimer=setInterval(guestWatch,2000)};
 $('#mpWaitLeave').onclick=()=>{mpLeave();showPanel('#evRole')};
 function guestWatch(){if(!MP.room||MP.host)return;if(Date.now()-MP.hostSeen>12000){showToast(et('hostGone'));mpLeave();if(EV.on)evExit();showPanel(null)}}
