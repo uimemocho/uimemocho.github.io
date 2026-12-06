@@ -10,6 +10,23 @@ or a genuinely new permission is required, explain the specific blocker. Never
 claim completion while authentication or production deployment is pending.
 This preference does not authorize posting to X or sending other messages.
 
+### Test publication before updating production (standing user request)
+
+Before an update to an app that is already live replaces production, first
+publish a debug test build and let the user check it in a browser:
+
+- Put it at a separate unlisted path such as `public/apps/<slug>-<suffix>/`.
+  Do not add it to `data/projects.json` and do not touch `public/apps/<slug>/`.
+- Enable the app's debug features even on the public host (and any
+  browser-playable fallback, e.g. gauge mode instead of motion sensors).
+- Add `<meta name="robots" content="noindex,nofollow">`.
+- Use a separate `localStorage` namespace (e.g. prefix keys with `<slug>dev:`)
+  so testing or debug resets cannot change production save data on the same
+  origin.
+- Report the test URL. Overwrite production (debug hidden, production storage
+  keys, catalog `updatedAt`) only after the user explicitly says to publish to
+  production.
+
 ## Production layout
 
 - Repository: `uimemocho/uimemocho.github.io`, branch `main`.
