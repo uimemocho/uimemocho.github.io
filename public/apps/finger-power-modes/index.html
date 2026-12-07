@@ -93,8 +93,9 @@ h1{margin:0;font-weight:900;font-size:clamp(36px,10.6vw,104px);line-height:1.02;
 #news .nPrice s{color:var(--dim);font-size:13px}#news .nPrice b{font-family:Anton,sans-serif;font-size:26px;font-weight:400;color:#ff5a74;letter-spacing:.02em}#news .nPrice small{font-size:12px;color:var(--ink)}
 #nAct.note{background:#ff3b5c!important;color:#fff}
 #news{position:fixed;inset:0;z-index:27;background:rgba(0,0,0,.74);display:flex;align-items:center;justify-content:center;padding:max(12px,env(safe-area-inset-top)) 14px max(12px,env(safe-area-inset-bottom))}
-#news .card{width:min(100%,420px);max-height:100%;display:flex;flex-direction:column;background:#0d0e0d;border:1px solid var(--line);border-radius:8px;overflow:hidden}
-#news .nBody{overflow:auto;padding:16px 16px 4px}
+#news .card{width:min(100%,420px);max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);display:flex;flex-direction:column;background:#0d0e0d;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+#news .nBody{flex:1 1 auto;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:16px 16px 4px}
+#news .nFoot{flex:none}
 #news .nHead{display:flex;align-items:center;gap:8px}
 #news .nNew{flex:none;white-space:nowrap;font-family:Anton,sans-serif;font-size:12px;letter-spacing:.18em;padding:2px 7px 2px 9px;border-radius:3px;background:var(--acc);color:#0b0b0a}
 #news .nT{font-weight:900;font-size:18px;line-height:1.35;white-space:nowrap;min-width:0}
@@ -111,7 +112,8 @@ h1{margin:0;font-weight:900;font-size:clamp(36px,10.6vw,104px);line-height:1.02;
 #news label input{width:20px;height:20px;margin:0;accent-color:#ffcc1a;flex:none}
 #news label small{font-size:11.5px;color:var(--dim);font-weight:700}
 #news .nBtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
-#news .nBtns button{min-height:48px;border-radius:4px;font-weight:900;font-size:15px}
+#news .nBtns button,#news .nBtns a{min-height:48px;border-radius:4px;font-weight:900;font-size:15px;display:flex;align-items:center;justify-content:center;text-decoration:none;-webkit-tap-highlight-color:transparent}
+#news .nBtns a:active,#news .nBtns button:active{transform:scale(.97)}
 #nClose{border:1px solid var(--line)!important;color:var(--ink)}#nAct{background:var(--acc)!important;color:#0b0b0a}
 #whiteout{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:13}
 .best b{font-family:Anton,sans-serif;font-weight:400;font-size:20px;color:var(--ink);letter-spacing:.03em;margin:0 4px}
@@ -372,7 +374,7 @@ html[lang=zh-Hant]{--f:"Noto Sans TC","PingFang TC",system-ui,sans-serif}
 <div id="whiteout"></div>
 <div id="news" class="hide" role="dialog" aria-modal="true"><div class="card"><div class="nBody" id="nBody"></div>
  <div class="nFoot"><label id="nHideL"><input type="checkbox" id="nHide"><span><span id="nHideT"></span><br><small id="nHideS"></small></span></label>
- <div class="nBtns"><button id="nClose"></button><button id="nAct"></button></div></div></div></div>
+ <div class="nBtns"><button id="nClose"></button><a id="nAct" href="#" role="button"></a></div></div></div></div>
 <div id="nList" class="hide" role="dialog" aria-modal="true"><div class="card"><div class="lHead" id="lHead"></div><div id="lItems"></div><button id="lClose"></button></div></div>
 <div id="dlgTap" class="hide"></div>
 <div id="dlg" class="hide"><div class="nm"></div><div class="tx"></div><div class="nx"></div><div class="ch hide"><button>いいえ</button><button>はい</button></div></div>
@@ -1169,22 +1171,23 @@ refreshDiffUI();
    build(){const T=L().note;const h=head(T.tag,'nNote',T.title);h.classList.add('col');h.querySelector('.nT').style.whiteSpace='pre-line';body.append(h);
     const pics=el('div','nPics'),l=el('img');l.src=IM.n1;l.alt='';const r=el('div','r'),c=el('img');c.src=IM.n2;c.alt='';const ul=el('ul');T.b.forEach(x=>ul.append(el('li','',x)));r.append(c,ul);pics.append(l,r);body.append(pics);
     const pr=el('div','nPrice');if(Date.now()<SALE_END){pr.append(el('s','',T.was),el('b','',T.sale),el('small','',T.saleS))}else pr.append(el('b','',T.price));body.append(pr)},
-   act(){window.open(NOTE_URL,'_blank','noopener')},actCls:'note'},
+   url:NOTE_URL,act(){close(true)},actCls:'note'},
   {id:'modes',thumb:()=>IM.m[LANG==='ja'?'ja':'en'][0],key:'fp_news_modes_hide',
    build(){const T=L().modes;body.append(head(T.tag,'',T.title));const p=el('p','nLead',T.lead);p.append(el('small','',T.sub));body.append(p);
     const st=el('div','nSteps'),im=IM.m[LANG==='ja'?'ja':'en'];[[T.s1,im[0]],[T.s2,im[1]]].forEach(([tt,src],i)=>{const d=el('div','nStep'),b=el('b');const n=el('i','',String(i+1));b.append(n,el('span','',tt));const g=el('img');g.src=src;g.alt=tt;d.append(b,g);st.append(d)});body.append(st);body.append(el('p','nX',T.x))},
    act(){close().then(()=>$('#diffBtn').click())},actCls:''}];
+ let closing=false;
  const hidden=it=>{try{return +localStorage.getItem(it.key)>Date.now()}catch(e){return false}};
  let cur=null,onDone=null,busy=false;
  const show=e=>{e.classList.remove('hide','out');void e.offsetWidth;e.classList.add('show')};
  const hide=e=>new Promise(r=>{if(e.classList.contains('hide'))return r();e.classList.remove('show');e.classList.add('out');setTimeout(()=>{e.classList.add('hide');e.classList.remove('out');r()},180)});
  function open(it,opt={}){cur=it;onDone=opt.done||null;body.innerHTML='';body.scrollTop=0;it.build();
   const T=L();$('#nHideL').style.display=opt.noHide?'none':'';$('#nHide').checked=false;$('#nHideT').textContent=T.hide;$('#nHideS').textContent=T.hideS;
-  $('#nClose').textContent=T.close;const a=$('#nAct');a.textContent=T[it.id].act;a.className=it.actCls||'';show(pan);
+  $('#nClose').textContent=T.close;const a=$('#nAct');a.textContent=T[it.id].act;a.className=it.actCls||'';if(it.url){a.href=it.url;a.target='_blank';a.rel='noopener'}else{a.href='#';a.removeAttribute('target');a.removeAttribute('rel')}closing=false;show(pan);
   {const h=body.querySelector('.nHead'),tt=h&&h.querySelector('.nT');if(tt&&tt.style.whiteSpace!=='pre-line'){tt.style.fontSize='';let fs=18;while(fs>13&&h.scrollWidth>h.clientWidth){fs-=.5;tt.style.fontSize=fs+'px'}}}}
- function close(){if(cur&&$('#nHide').checked){try{localStorage.setItem(cur.key,String(Date.now()+24*3600e3))}catch(e){}}const d=onDone;cur=null;onDone=null;return hide(pan).then(()=>{if(d)d()})}
+ function close(stop){if(closing)return Promise.resolve();closing=true;if(cur&&$('#nHide').checked){try{localStorage.setItem(cur.key,String(Date.now()+24*3600e3))}catch(e){}}const d=stop?null:onDone;cur=null;onDone=null;return hide(pan).then(()=>{closing=false;if(d)d()})}
  $('#nClose').onclick=e=>{e.stopPropagation();AU.tick&&AU.tick();close()};
- $('#nAct').onclick=e=>{e.stopPropagation();AU.tick&&AU.tick();if(cur)cur.act()};
+ $('#nAct').onclick=e=>{e.stopPropagation();if(!cur){e.preventDefault();return}if(!cur.url)e.preventDefault();AU.tick&&AU.tick();cur.act()};
  [pan,lst].forEach(x=>x.addEventListener('pointerdown',e=>e.stopPropagation()));
  // 一覧
  function openList(){const T=L();$('#lHead').textContent=T.list;$('#lClose').textContent=T.close;const box=$('#lItems');box.innerHTML='';
