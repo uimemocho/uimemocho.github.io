@@ -20,8 +20,8 @@
 <meta name="twitter:image" content="https://uimemocho.github.io/apps/norinori-ponpon/ogp.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800;900&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<script id="three-library" defer src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <style>
   :root {
     --yellow: #FFD829;
@@ -158,6 +158,29 @@
     transform: translateY(4px);
     box-shadow: 0 2px 0 #B45309, 0 5px 12px rgba(35, 24, 21, 0.25);
   }
+  .startup-status {
+    margin: 0;
+    padding: 16px 12px;
+    min-height: 64px;
+    color: #2B1A12;
+    font-size: 1rem;
+    font-weight: 900;
+    line-height: 1.75;
+    text-align: center;
+  }
+  .startup-status.is-loading {
+    animation: startup-pulse 1.2s ease-in-out infinite;
+    will-change: opacity;
+  }
+  @keyframes startup-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.38; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .startup-status.is-loading { animation: none; }
+  }
+  #title-mute-btn[hidden] { display: none; }
+
   .best-pill {
     font-size: 0.9rem;
     font-weight: 800;
@@ -632,13 +655,15 @@
     <div class="title-sub">リズムに合わせて30秒スタンプ！</div>
   </div>
   <div class="start-area">
-    <button id="btn-start" class="btn-start" type="button">スタート</button>
+    <p id="startup-status" class="startup-status is-loading" role="status">読み込み中…</p>
+    <button id="btn-start" class="btn-start" type="button" hidden>スタート</button>
+    <button id="btn-reload" class="btn-start" type="button" hidden>再読み込み</button>
     <div id="title-best" class="best-pill" style="display:none;">ベスト 0 枚</div>
   </div>
 </div>
 
 <!-- Title Mute Button (SVG Pictogram) -->
-<button id="title-mute-btn" class="btn-mute" type="button" aria-label="音声オンオフ">
+<button id="title-mute-btn" class="btn-mute" type="button" aria-label="音声オンオフ" hidden>
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
     <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
@@ -721,7 +746,7 @@
 <div id="toast"></div>
 
 <script>
-(() => {
+const initGame = () => {
   'use strict';
 
   // =========================================================================
@@ -3004,12 +3029,45 @@
   }
   window.addEventListener('resize', handleResize);
 
-  window.onload = () => {
-    handleResize();
-    snapCameraToDesk();
-    prevFrameTime = performance.now();
-    requestAnimationFrame(animate);
-  };
+  handleResize();
+  snapCameraToDesk();
+  renderer.render(scene, camera);
+  prevFrameTime = performance.now();
+  requestAnimationFrame(animate);
+};
+
+(() => {
+  const library = document.getElementById('three-library');
+  const status = document.getElementById('startup-status');
+  const start = document.getElementById('btn-start');
+  const reload = document.getElementById('btn-reload');
+  const mute = document.getElementById('title-mute-btn');
+
+  function showStartupError(message) {
+    status.classList.remove('is-loading');
+    status.textContent = message;
+    reload.hidden = false;
+  }
+
+  function startGameAfterPaint() {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      try {
+        initGame();
+      } catch (error) {
+        console.error(error);
+        showStartupError('3Dを表示できませんでした');
+        return;
+      }
+
+      status.hidden = true;
+      start.hidden = false;
+      mute.hidden = false;
+    }));
+  }
+
+  reload.addEventListener('click', () => location.reload());
+  library.addEventListener('error', () => showStartupError('読み込めませんでした'), { once: true });
+  library.addEventListener('load', startGameAfterPaint, { once: true });
 })();
 </script>
 </body>
