@@ -1,0 +1,3099 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>ノリノリポンポン｜ランク調整テスト</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="description" content="流れてくる紙の真ん中に、リズムに合わせてのりをポン！ 30秒で貼れた枚数と中心精度を競う3Dリズムゲーム。">
+<link rel="canonical" href="https://uimemocho.github.io/apps/norinori-ponpon/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="uimemocho">
+<meta property="og:title" content="ノリノリポンポン">
+<meta property="og:description" content="流れてくる紙の真ん中に、リズムに合わせてのりをポン！ 30秒で貼れた枚数と中心精度を競う3Dリズムゲーム。">
+<meta property="og:url" content="https://uimemocho.github.io/apps/norinori-ponpon/">
+<meta property="og:image" content="https://uimemocho.github.io/apps/norinori-ponpon/ogp.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="ノリノリポンポン">
+<meta name="twitter:description" content="流れてくる紙の真ん中に、リズムに合わせてのりをポン！ 30秒で貼れた枚数と中心精度を競う3Dリズムゲーム。">
+<meta name="twitter:image" content="https://uimemocho.github.io/apps/norinori-ponpon/ogp.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  :root {
+    --yellow: #FFD829;
+    --yellow-deep: #F59E0B;
+    --orange: #F97316;
+    --ink: #231815;
+    --white: #FFFFFF;
+  }
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #E8EAEE;
+    font-family: 'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', 'Yu Gothic', sans-serif;
+    touch-action: manipulation;
+  }
+  #game-container {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+  canvas#webgl-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+  }
+
+  /* Overlay Layers */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+    transition: opacity 0.28s ease;
+  }
+  .overlay.hidden {
+    opacity: 0;
+    pointer-events: none !important;
+    visibility: hidden;
+  }
+
+  /* Title Screen */
+  #title-screen {
+    justify-content: space-between;
+    padding: max(48px, env(safe-area-inset-top) + 28px) 20px max(48px, env(safe-area-inset-bottom) + 32px);
+    background: radial-gradient(circle at 50% 45%, rgba(255,255,255,0) 38%, rgba(30,36,48,0.18) 100%);
+  }
+  .title-wrap {
+    text-align: center;
+    margin-top: 2vh;
+    animation: titleFloat 2.4s ease-in-out infinite;
+  }
+  @keyframes titleFloat {
+    0%, 100% { transform: translateY(0px) rotate(-1deg); }
+    50% { transform: translateY(-7px) rotate(1deg); }
+  }
+  .game-title {
+    margin: 0;
+    font-size: clamp(2.4rem, 10.6vw, 4.5rem);
+    font-weight: 900;
+    line-height: 1.1;
+    display: inline-flex;
+    flex-wrap: nowrap;
+    justify-content: center;
+    align-items: center;
+    gap: 0.03em;
+    filter: drop-shadow(0 3px 6px rgba(35, 24, 21, 0.22));
+  }
+  .title-char {
+    display: inline-block;
+    width: 0.98em;
+    text-align: center;
+  }
+  .title-nori {
+    color: var(--yellow);
+    -webkit-text-stroke: 7px #2B1A12;
+    paint-order: stroke fill;
+  }
+  .title-pon {
+    color: var(--white);
+    -webkit-text-stroke: 7px #2B1A12;
+    paint-order: stroke fill;
+  }
+  .title-sub {
+    margin-top: 10px;
+    font-size: clamp(0.92rem, 3.6vw, 1.12rem);
+    font-weight: 900;
+    color: #FFFFFF;
+    -webkit-text-stroke: 4px #2B1A12;
+    paint-order: stroke fill;
+    text-shadow: 0 2px 4px rgba(35, 24, 21, 0.22);
+    letter-spacing: 0.06em;
+  }
+
+  .start-area {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    pointer-events: auto;
+  }
+  .btn-start {
+    appearance: none;
+    border: none;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: clamp(1.35rem, 5.2vw, 1.65rem);
+    font-weight: 900;
+    color: #2B1A12;
+    background: linear-gradient(180deg, #FFE44D 0%, #FFB81C 100%);
+    padding: 16px 56px;
+    border-radius: 999px;
+    box-shadow: 0 6px 0 #B45309, 0 12px 24px rgba(35, 24, 21, 0.3);
+    transition: transform 0.08s ease, box-shadow 0.08s ease;
+    letter-spacing: 0.08em;
+  }
+  .btn-start:active {
+    transform: translateY(4px);
+    box-shadow: 0 2px 0 #B45309, 0 5px 12px rgba(35, 24, 21, 0.25);
+  }
+  .best-pill {
+    font-size: 0.9rem;
+    font-weight: 800;
+    color: #FFFDF7;
+    background: rgba(35, 24, 21, 0.45);
+    backdrop-filter: blur(4px);
+    padding: 5px 16px;
+    border-radius: 999px;
+    letter-spacing: 0.04em;
+  }
+
+  /* Minimal Borderless In-Game HUD (ハエつまみスタイル) */
+  #hud {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 12;
+    padding: max(14px, env(safe-area-inset-top) + 8px) 16px 0;
+    transition: opacity 0.25s ease;
+  }
+  #hud.hidden {
+    opacity: 0;
+    visibility: hidden;
+  }
+  .hud-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    width: 100%;
+    max-width: 680px;
+    margin: 0 auto;
+  }
+  .hud-timer {
+    font-size: clamp(2.1rem, 8vw, 3rem);
+    font-weight: 900;
+    color: #FFFFFF;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    -webkit-text-stroke: 5.5px #2B1A12;
+    paint-order: stroke fill;
+    text-shadow: 0 2px 5px rgba(35, 24, 21, 0.22);
+    transition: color 0.15s ease, transform 0.1s ease;
+  }
+  .hud-timer.urgent {
+    color: #FF5252;
+    animation: urgentPulse 0.45s ease-in-out infinite;
+  }
+  @keyframes urgentPulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.1); }
+  }
+  .hud-center {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding-top: 4px;
+  }
+  .song-badge {
+    width: clamp(122px, 34vw, 176px);
+    overflow: hidden;
+    font-size: clamp(0.72rem, 2.8vw, 0.84rem);
+    font-weight: 800;
+    color: #FFFDF7;
+    background: rgba(35, 24, 21, 0.45);
+    backdrop-filter: blur(4px);
+    padding: 4px 0;
+    border-radius: 999px;
+    white-space: nowrap;
+    letter-spacing: 0.03em;
+  }
+  .song-marquee-mask {
+    width: 100%;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
+  }
+  .song-marquee-track {
+    display: inline-flex;
+    width: max-content;
+    will-change: transform;
+    animation: songMarquee 6.5s linear infinite;
+  }
+  .song-marquee-item {
+    display: inline-block;
+    padding-right: 28px;
+  }
+  @keyframes songMarquee {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+  }
+  .hud-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .hud-score {
+    display: flex;
+    align-items: baseline;
+    gap: 3px;
+    color: var(--yellow);
+    filter: drop-shadow(0 2px 5px rgba(35, 24, 21, 0.22));
+  }
+  .hud-score-num {
+    font-size: clamp(2.1rem, 8vw, 3rem);
+    font-weight: 900;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    -webkit-text-stroke: 5.5px #2B1A12;
+    paint-order: stroke fill;
+  }
+  .hud-score-unit {
+    font-size: clamp(0.95rem, 3.2vw, 1.2rem);
+    font-weight: 900;
+    color: #FFFFFF;
+    -webkit-text-stroke: 3.5px #2B1A12;
+    paint-order: stroke fill;
+  }
+  .btn-mute {
+    pointer-events: auto;
+    appearance: none;
+    border: none;
+    cursor: pointer;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: rgba(35, 24, 21, 0.42);
+    backdrop-filter: blur(4px);
+    color: #FFFFFF;
+    font-size: 1.1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.1s ease, background 0.15s ease;
+  }
+  .btn-mute:active {
+    transform: scale(0.9);
+  }
+
+  /* Global Mute button on Title */
+  #title-mute-btn {
+    position: fixed;
+    top: max(14px, env(safe-area-inset-top) + 8px);
+    right: 16px;
+    z-index: 25;
+  }
+
+  /* Floating Judgment & Combo */
+  #judge-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 13;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding-top: 18vh;
+  }
+  #judge-text {
+    font-size: clamp(1.9rem, 7.5vw, 2.8rem);
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    opacity: 0;
+    transform: scale(0.7);
+    -webkit-text-stroke: 5.5px #2B1A12;
+    paint-order: stroke fill;
+    text-shadow: 0 2px 5px rgba(35, 24, 21, 0.22);
+  }
+  #judge-text.pop {
+    animation: judgePop 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  @keyframes judgePop {
+    0% { opacity: 0; transform: translateY(10px) scale(0.65); }
+    25% { opacity: 1; transform: translateY(-4px) scale(1.12); }
+    55% { opacity: 1; transform: translateY(-8px) scale(1.0); }
+    100% { opacity: 0; transform: translateY(-20px) scale(0.95); }
+  }
+  .judge-perfect { color: #FFD829; }
+  .judge-great { color: #4ADE80; }
+  .judge-good { color: #60A5FA; }
+  .judge-miss { color: #F87171; }
+
+  #combo-display {
+    margin-top: 2px;
+    font-size: clamp(1.1rem, 4.4vw, 1.5rem);
+    font-weight: 900;
+    color: #FFFFFF;
+    -webkit-text-stroke: 4px #2B1A12;
+    paint-order: stroke fill;
+    text-shadow: 0 2px 4px rgba(35, 24, 21, 0.2);
+    opacity: 0;
+    transition: opacity 0.18s ease, transform 0.12s ease;
+  }
+  #combo-display.show {
+    opacity: 1;
+  }
+  #combo-display.bump {
+    transform: scale(1.22);
+  }
+
+  /* Countdown / TIME UP Banner */
+  #banner-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 16;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #banner-text {
+    font-size: clamp(3rem, 13vw, 5.2rem);
+    font-weight: 900;
+    color: var(--yellow);
+    -webkit-text-stroke: 8px #2B1A12;
+    paint-order: stroke fill;
+    filter: drop-shadow(0 3px 8px rgba(35, 24, 21, 0.24));
+    opacity: 0;
+    transform: scale(0.5);
+    letter-spacing: 0.04em;
+    text-align: center;
+  }
+  #banner-text.show {
+    animation: bannerPop 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  @keyframes bannerPop {
+    0% { opacity: 0; transform: scale(0.45) rotate(-4deg); }
+    30% { opacity: 1; transform: scale(1.12) rotate(1deg); }
+    75% { opacity: 1; transform: scale(1.0) rotate(0deg); }
+    100% { opacity: 0; transform: scale(1.15) rotate(0deg); }
+  }
+
+  /* Wall Finale Counter */
+  #finale-counter {
+    position: fixed;
+    bottom: max(28px, env(safe-area-inset-bottom) + 18px);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 15;
+    pointer-events: none;
+    font-size: clamp(1.3rem, 5vw, 1.8rem);
+    font-weight: 900;
+    color: #FFFFFF;
+    background: rgba(35, 24, 21, 0.55);
+    backdrop-filter: blur(4px);
+    padding: 6px 22px;
+    border-radius: 999px;
+    font-variant-numeric: tabular-nums;
+    opacity: 0;
+    transition: opacity 0.25s ease;
+  }
+  #finale-counter.show {
+    opacity: 1;
+  }
+
+  /* Result Overlay (positioned cleanly over the zoomed last paper) */
+  #result-screen {
+    justify-content: space-between;
+    padding: max(26px, env(safe-area-inset-top) + 16px) 18px max(28px, env(safe-area-inset-bottom) + 18px);
+    background: radial-gradient(circle at 50% 48%, rgba(255,255,255,0) 30%, rgba(25,18,12,0.42) 100%);
+  }
+  .result-top {
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    animation: fadeSlideDown 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  @keyframes fadeSlideDown {
+    from { opacity: 0; transform: translateY(-18px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .result-rank-row {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    max-width: 92vw;
+  }
+  .result-rank-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 50px;
+    height: 46px;
+    padding: 0 11px;
+    border-radius: 14px;
+    font-size: 1.75rem;
+    font-weight: 900;
+    line-height: 1;
+    color: #2B1A12;
+    background: linear-gradient(180deg, #FFE44D 0%, #FFB81C 100%);
+    box-shadow: 0 3px 0 #B45309, 0 6px 14px rgba(0,0,0,0.24);
+    flex-shrink: 0;
+  }
+  .result-rank-badge.rank-wide {
+    font-size: 1.32rem;
+    letter-spacing: -0.02em;
+    padding: 0 10px;
+  }
+  .result-rank-badge.rank-sss {
+    color: #FFFFFF;
+    background: linear-gradient(135deg, #FF5E3A 0%, #FFB81C 52%, #FF2E93 100%);
+    box-shadow: 0 3px 0 #9D174D, 0 6px 16px rgba(255, 94, 58, 0.35);
+    -webkit-text-stroke: 2.5px #2B1A12;
+    paint-order: stroke fill;
+  }
+  .result-title-rank {
+    font-size: clamp(1.3rem, 5vw, 1.75rem);
+    font-weight: 900;
+    color: #FFFFFF;
+    -webkit-text-stroke: 4.5px #2B1A12;
+    paint-order: stroke fill;
+    text-shadow: 0 2px 5px rgba(35, 24, 21, 0.22);
+  }
+  .result-new-best {
+    font-size: 0.78rem;
+    font-weight: 900;
+    color: #2B1A12;
+    background: var(--yellow);
+    padding: 2px 10px;
+    border-radius: 999px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+    display: none;
+  }
+  .result-new-best.show {
+    display: inline-block;
+  }
+
+  .result-bottom {
+    width: 100%;
+    max-width: 420px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    pointer-events: auto;
+    animation: fadeSlideUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
+  }
+  @keyframes fadeSlideUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .result-stats-card {
+    width: 100%;
+    background: rgba(35, 24, 21, 0.68);
+    backdrop-filter: blur(8px);
+    border-radius: 18px;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    color: #FFFFFF;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+  }
+  .stat-cell {
+    text-align: center;
+    flex: 1;
+  }
+  .stat-label {
+    font-size: 0.7rem;
+    font-weight: 800;
+    color: rgba(255,255,255,0.72);
+    letter-spacing: 0.04em;
+  }
+  .stat-val {
+    font-size: clamp(1.15rem, 4.5vw, 1.45rem);
+    font-weight: 900;
+    color: var(--yellow);
+    font-variant-numeric: tabular-nums;
+    margin-top: 2px;
+  }
+  .stat-val.white {
+    color: #FFFFFF;
+  }
+  .stat-divider {
+    width: 1px;
+    height: 28px;
+    background: rgba(255,255,255,0.18);
+  }
+  .result-song-line {
+    font-size: 0.86rem;
+    font-weight: 900;
+    color: #FFFFFF;
+    -webkit-text-stroke: 3.2px #2B1A12;
+    paint-order: stroke fill;
+    text-shadow: 0 1px 4px rgba(35, 24, 21, 0.2);
+  }
+
+  /* Equal-size side-by-side buttons (もう一回 left, X でシェア right) */
+  .result-btn-row {
+    width: 100%;
+    display: flex;
+    gap: 12px;
+  }
+  .result-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 54px;
+    border: none;
+    border-radius: 16px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: clamp(0.98rem, 4vw, 1.12rem);
+    font-weight: 900;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: transform 0.08s ease, box-shadow 0.08s ease;
+    white-space: nowrap;
+  }
+  .result-btn:active {
+    transform: translateY(3px);
+  }
+  .btn-retry {
+    color: #2B1A12;
+    background: linear-gradient(180deg, #FFE44D 0%, #FFB81C 100%);
+    box-shadow: 0 4px 0 #B45309, 0 8px 18px rgba(0,0,0,0.25);
+  }
+  .btn-retry:active {
+    box-shadow: 0 1px 0 #B45309, 0 4px 10px rgba(0,0,0,0.22);
+  }
+  .btn-share-x {
+    color: #FFFFFF;
+    background: linear-gradient(180deg, #27272A 0%, #09090B 100%);
+    box-shadow: 0 4px 0 #000000, 0 8px 18px rgba(0,0,0,0.3);
+  }
+  .btn-share-x:active {
+    box-shadow: 0 1px 0 #000000, 0 4px 10px rgba(0,0,0,0.25);
+  }
+
+  /* Toast */
+  #toast {
+    position: fixed;
+    top: max(18px, env(safe-area-inset-top) + 12px);
+    left: 50%;
+    transform: translateX(-50%) translateY(-16px);
+    z-index: 40;
+    background: rgba(24, 24, 27, 0.9);
+    color: #FFFFFF;
+    font-size: 0.84rem;
+    font-weight: 800;
+    padding: 9px 18px;
+    border-radius: 999px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.22s ease, transform 0.22s ease;
+    white-space: nowrap;
+    max-width: 92vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  #rank-test {
+    position: fixed;
+    top: max(14px, calc(env(safe-area-inset-top) + 8px));
+    left: 16px;
+    z-index: 15;
+    color: #2b1a12;
+    font-size: 14px;
+    max-width: calc(100% - 78px);
+  }
+
+  #title-screen.hidden ~ #rank-test { display: none; }
+
+  #rank-test summary,
+  .rank-test-fields {
+    background: #fff9eb;
+    color: #2b1a12;
+    border-radius: 12px;
+    padding: 10px 12px;
+    box-shadow: 0 3px 12px #2b1a1226;
+  }
+
+  #rank-test summary {
+    cursor: pointer;
+    width: fit-content;
+  }
+
+  .rank-test-fields {
+    display: grid;
+    gap: 8px;
+    margin-top: 6px;
+  }
+
+  .rank-test-fields label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .rank-test-fields input {
+    width: 5.1em;
+    border: 1px solid #a99075;
+    border-radius: 6px;
+    padding: 4px;
+    font: 700 16px system-ui, sans-serif;
+  }
+
+  #rank-test-output {
+    font-size: 16px;
+    font-weight: 900;
+  }
+</style>
+</head>
+<body>
+<div id="game-container">
+  <canvas id="webgl-canvas"></canvas>
+</div>
+
+<!-- Title Screen -->
+<div id="title-screen" class="overlay">
+  <div class="title-wrap">
+    <h1 class="game-title" aria-label="ノリノリポンポン"><span class="title-char title-nori">ノ</span><span class="title-char title-nori">リ</span><span class="title-char title-nori">ノ</span><span class="title-char title-nori">リ</span><span class="title-char title-pon">ポ</span><span class="title-char title-pon">ン</span><span class="title-char title-pon">ポ</span><span class="title-char title-pon">ン</span></h1>
+    <div class="title-sub">リズムに合わせて30秒スタンプ！</div>
+  </div>
+  <div class="start-area">
+    <button id="btn-start" class="btn-start" type="button">スタート</button>
+    <div id="title-best" class="best-pill" style="display:none;">ベスト 0 枚</div>
+  </div>
+</div>
+
+<!-- Title Mute Button (SVG Pictogram) -->
+<button id="title-mute-btn" class="btn-mute" type="button" aria-label="音声オンオフ">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+  </svg>
+</button>
+
+
+<details id="rank-test">
+  <summary>ランク判定テスト</summary>
+  <div class="rank-test-fields">
+    <label for="rank-test-hit">成功率（%） <input id="rank-test-hit" type="number" inputmode="decimal" min="0" max="100" step="0.01" value="98"></label>
+    <label for="rank-test-center">中心精度（%） <input id="rank-test-center" type="number" inputmode="decimal" min="0" max="100" step="0.01" value="93"></label>
+    <output id="rank-test-output" for="rank-test-hit rank-test-center" aria-live="polite"></output>
+  </div>
+</details>
+
+<!-- Minimal In-Game HUD -->
+<div id="hud" class="hidden">
+  <div class="hud-top">
+    <div id="hud-timer" class="hud-timer">30.0</div>
+    <div class="hud-center">
+      <div id="song-badge" class="song-badge">
+        <div class="song-marquee-mask">
+          <div class="song-marquee-track">
+            <span id="song-marquee-a" class="song-marquee-item">♪ ポップ・ポンポン  BPM 112</span>
+            <span id="song-marquee-b" class="song-marquee-item" aria-hidden="true">♪ ポップ・ポンポン  BPM 112</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="hud-right">
+      <div class="hud-score">
+        <span id="hud-score-num" class="hud-score-num">0</span>
+        <span class="hud-score-unit">枚</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Judgment & Combo -->
+<div id="judge-layer">
+  <div id="judge-text"></div>
+  <div id="combo-display"></div>
+</div>
+
+<!-- Countdown / TIME UP Banner -->
+<div id="banner-layer">
+  <div id="banner-text"></div>
+</div>
+
+<!-- Wall Finale Counter -->
+<div id="finale-counter">0 / 0</div>
+
+<!-- Result Screen -->
+<div id="result-screen" class="overlay hidden">
+  <div class="result-top">
+    <div class="result-rank-row">
+      <span id="result-rank-badge" class="result-rank-badge">S</span>
+      <span id="result-rank-title" class="result-title-rank">ノリノリ神</span>
+    </div>
+    <span id="result-new-best" class="result-new-best">NEW BEST!</span>
+  </div>
+  <div class="result-bottom">
+    <div id="result-song-line" class="result-song-line">♪ ポップ・ポンポン (BPM 124)</div>
+    <div class="result-stats-card">
+      <div class="stat-cell">
+        <div class="stat-label">ノリ付け</div>
+        <div id="stat-total" class="stat-val">0枚</div>
+      </div>
+      <div class="stat-divider"></div>
+      <div class="stat-cell">
+        <div class="stat-label">中心精度</div>
+        <div id="stat-perfect" class="stat-val white">0%</div>
+      </div>
+      <div class="stat-divider"></div>
+      <div class="stat-cell">
+        <div class="stat-label">MAX COMBO</div>
+        <div id="stat-combo" class="stat-val white">0</div>
+      </div>
+    </div>
+    <div class="result-btn-row">
+      <button id="btn-retry" class="result-btn btn-retry" type="button">もう一回</button>
+      <button id="btn-share-x" class="result-btn btn-share-x" type="button">𝕏 でシェア</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  const rankTest = document.getElementById('rank-test');
+  const rankTestHit = document.getElementById('rank-test-hit');
+  const rankTestCenter = document.getElementById('rank-test-center');
+  const rankTestOutput = document.getElementById('rank-test-output');
+
+  function updateRankTest() {
+    if (!rankTestHit.value || !rankTestCenter.value || !rankTestHit.validity.valid || !rankTestCenter.validity.valid) {
+      rankTestOutput.textContent = '0〜100の数値を入力してください';
+      return;
+    }
+
+    const { rank, title } = getRankInfo(rankTestHit.valueAsNumber, rankTestCenter.valueAsNumber, 100);
+    rankTestOutput.textContent = rank + '　' + title;
+  }
+
+  rankTest.addEventListener('input', updateRankTest);
+  updateRankTest();
+
+
+
+  // =========================================================================
+  // 1. DEVICE PROFILE & ADAPTIVE PERFORMANCE (Low-spec & Android friendly)
+  // =========================================================================
+  const ua = navigator.userAgent || '';
+  const isMobile = /Android|iPhone|iPad|iPod/i.test(ua);
+  const cores = navigator.hardwareConcurrency || 4;
+  const isLowSpec = (isMobile && cores <= 4) || (window.devicePixelRatio > 2.5 && /Android/i.test(ua));
+  const MAX_DPR = isLowSpec ? 1.25 : (isMobile ? 1.75 : 2.0);
+  const SHADOW_MAP_SIZE = isLowSpec ? 512 : 1024;
+  const GAME_DURATION = 30.0;
+  const STORAGE_KEY = 'norinori-ponpondev:rank-test:best_v1';
+
+  // Prevent Android long-press context menu
+  window.addEventListener('contextmenu', (e) => e.preventDefault(), { passive: false });
+
+  // =========================================================================
+  // 2. SONG CATALOG (4 distinct rhythmic BPM tracks)
+  // =========================================================================
+  // Patterns are arrays of step indices within a 16-step bar (4 beats * 4 sixteenth subdivisions)
+  // 0, 4, 8, 12 are the main quarter-note beats!
+  const SONGS = [
+    {
+      id: 'chill',
+      name: 'ゆるっとポンポン',
+      bpm: 92,
+      accentColor: 0xFFD829,
+      bassNotes: [130.81, 164.81, 174.61, 196.00, 146.83, 196.00, 164.81, 130.81],
+      leadNotes: [523.25, 659.25, 587.33, 783.99, 659.25, 587.33, 523.25, 659.25],
+      chords: [[261.63, 329.63, 392.0], [220.0, 261.63, 329.63], [174.61, 220.0, 261.63], [196.0, 246.94, 293.66]],
+      patterns: [
+        [0, 4, 8, 12],
+        [0, 4, 8, 12],
+        [0, 4, 8, 10, 12],
+        [0, 4, 6, 10, 12]
+      ]
+    },
+    {
+      id: 'swing',
+      name: 'のんびりスウィング',
+      bpm: 102,
+      accentColor: 0xFBBF24,
+      bassNotes: [174.61, 196.00, 220.00, 233.08, 220.00, 196.00, 174.61, 130.81],
+      leadNotes: [698.46, 880.00, 783.99, 698.46, 587.33, 659.25, 698.46, 523.25],
+      chords: [[174.61, 220.0, 261.63], [196.0, 233.08, 293.66], [220.0, 261.63, 329.63], [196.0, 246.94, 293.66]],
+      patterns: [
+        [0, 4, 8, 12],
+        [0, 4, 6, 10, 12],
+        [0, 4, 8, 12],
+        [0, 2, 6, 10, 12]
+      ]
+    },
+    {
+      id: 'pop',
+      name: 'ポップ・ポンポン',
+      bpm: 112,
+      accentColor: 0xFFD829,
+      bassNotes: [130.81, 130.81, 164.81, 196.00, 146.83, 146.83, 196.00, 174.61],
+      leadNotes: [523.25, 659.25, 783.99, 659.25, 587.33, 698.46, 783.99, 880.00],
+      chords: [[261.63, 329.63, 392.0], [293.66, 349.23, 440.0], [246.94, 293.66, 392.0], [261.63, 329.63, 392.0]],
+      patterns: [
+        [0, 4, 8, 12],
+        [0, 4, 8, 10, 12],
+        [0, 2, 4, 8, 12],
+        [0, 4, 6, 10, 12]
+      ]
+    },
+    {
+      id: 'disco',
+      name: 'ディスコ・ペタペタ',
+      bpm: 124,
+      accentColor: 0xFF9F1C,
+      bassNotes: [110.00, 130.81, 146.83, 164.81, 110.00, 164.81, 146.83, 130.81],
+      leadNotes: [440.00, 523.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25],
+      chords: [[220.0, 261.63, 329.63], [174.61, 220.0, 261.63], [196.0, 246.94, 293.66], [220.0, 261.63, 329.63]],
+      patterns: [
+        [0, 4, 8, 12],
+        [0, 4, 6, 8, 12],
+        [0, 2, 6, 8, 12],
+        [0, 4, 8, 10, 12]
+      ]
+    }
+  ];
+
+  // =========================================================================
+  // 3. WEB AUDIO SYNTH & RHYTHM SEQUENCER
+  // =========================================================================
+  class SoundEngine {
+    constructor() {
+      this.ctx = null;
+      this.master = null;
+      this.muted = false;
+      this.noiseBuffer = null;
+    }
+
+    init() {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        this.ctx = new AudioCtx();
+        this.master = this.ctx.createGain();
+        this.master.gain.value = this.muted ? 0 : 0.72;
+        this.master.connect(this.ctx.destination);
+
+        // Pre-bake short white noise buffer for snare/hi-hat/paper slap
+        const len = Math.floor(this.ctx.sampleRate * 0.25);
+        this.noiseBuffer = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const data = this.noiseBuffer.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+          data[i] = Math.random() * 2 - 1;
+        }
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+    }
+
+    setMuted(m) {
+      this.muted = m;
+      if (this.master && this.ctx) {
+        this.master.gain.setTargetAtTime(m ? 0 : 0.72, this.ctx.currentTime, 0.02);
+      }
+    }
+
+    now() {
+      return this.ctx ? this.ctx.currentTime : performance.now() / 1000;
+    }
+
+    playKick(time) {
+      if (!this.ctx || this.muted) return;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(145, time);
+      osc.frequency.exponentialRampToValueAtTime(42, time + 0.12);
+      gain.gain.setValueAtTime(0.55, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.16);
+      osc.connect(gain);
+      gain.connect(this.master);
+      osc.start(time);
+      osc.stop(time + 0.17);
+    }
+
+    playSnare(time) {
+      if (!this.ctx || this.muted || !this.noiseBuffer) return;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'highpass';
+      filter.frequency.value = 1100;
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.22, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.11);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.master);
+      src.start(time);
+      src.stop(time + 0.12);
+    }
+
+    playHat(time, accent = false) {
+      if (!this.ctx || this.muted || !this.noiseBuffer) return;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'highpass';
+      filter.frequency.value = 6200;
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(accent ? 0.13 : 0.07, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.045);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.master);
+      src.start(time);
+      src.stop(time + 0.05);
+    }
+
+    playBass(time, freq, dur) {
+      if (!this.ctx || this.muted) return;
+      const osc = this.ctx.createOscillator();
+      const filter = this.ctx.createBiquadFilter();
+      const gain = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, time);
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(580, time);
+      filter.frequency.exponentialRampToValueAtTime(220, time + dur);
+      gain.gain.setValueAtTime(0.22, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.master);
+      osc.start(time);
+      osc.stop(time + dur + 0.02);
+    }
+
+    playLead(time, freq, dur) {
+      if (!this.ctx || this.muted) return;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, time);
+      gain.gain.setValueAtTime(0.16, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+      osc.connect(gain);
+      gain.connect(this.master);
+      osc.start(time);
+      osc.stop(time + dur + 0.02);
+    }
+
+    playChord(time, freqs, dur) {
+      if (!this.ctx || this.muted) return;
+      freqs.forEach((f) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, time);
+        gain.gain.setValueAtTime(0.06, time);
+        gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+        osc.connect(gain);
+        gain.connect(this.master);
+        osc.start(time);
+        osc.stop(time + dur + 0.02);
+      });
+    }
+
+    playCueTick(time) {
+      if (!this.ctx || this.muted) return;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(920, time);
+      osc.frequency.exponentialRampToValueAtTime(640, time + 0.04);
+      gain.gain.setValueAtTime(0.08, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.045);
+      osc.connect(gain);
+      gain.connect(this.master);
+      osc.start(time);
+      osc.stop(time + 0.05);
+    }
+
+    // Juicy rubber stamp "PON!" + glue squish
+    playStamp(quality, combo = 1) {
+      if (!this.ctx || this.muted) return;
+      const t = this.ctx.currentTime;
+      const pitchBoost = Math.min(combo * 14, 240);
+
+      // Soft bouncy "pon" body
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      const baseFreq = quality === 'PERFECT' ? 320 + pitchBoost * 0.35 : (quality === 'GREAT' ? 270 : 230);
+      osc.frequency.setValueAtTime(baseFreq * 1.45, t);
+      osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.55, t + 0.09);
+      gain.gain.setValueAtTime(0.42, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+      osc.connect(gain);
+      gain.connect(this.master);
+      osc.start(t);
+      osc.stop(t + 0.12);
+
+      // Sparkling chime on PERFECT / GREAT
+      if (quality === 'PERFECT' || quality === 'GREAT') {
+        const chime = this.ctx.createOscillator();
+        const cg = this.ctx.createGain();
+        chime.type = 'triangle';
+        const cf = (quality === 'PERFECT' ? 880 : 660) + pitchBoost;
+        chime.frequency.setValueAtTime(cf, t);
+        chime.frequency.exponentialRampToValueAtTime(cf * 1.25, t + 0.08);
+        cg.gain.setValueAtTime(quality === 'PERFECT' ? 0.24 : 0.14, t);
+        cg.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+        chime.connect(cg);
+        cg.connect(this.master);
+        chime.start(t);
+        chime.stop(t + 0.14);
+      }
+    }
+
+    playMiss() {
+      if (!this.ctx || this.muted) return;
+      const t = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(160, t);
+      osc.frequency.exponentialRampToValueAtTime(95, t + 0.12);
+      gain.gain.setValueAtTime(0.16, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+      osc.connect(gain);
+      gain.connect(this.master);
+      osc.start(t);
+      osc.stop(t + 0.15);
+    }
+
+    playCountdown(isGo = false) {
+      if (!this.ctx || this.muted) return;
+      const t = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(isGo ? 880 : 440, t);
+      gain.gain.setValueAtTime(0.28, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + (isGo ? 0.26 : 0.14));
+      osc.connect(gain);
+      gain.connect(this.master);
+      osc.start(t);
+      osc.stop(t + (isGo ? 0.28 : 0.15));
+    }
+
+    playTimeUp() {
+      if (!this.ctx || this.muted) return;
+      const t = this.ctx.currentTime;
+      [784, 659.25, 1046.5].forEach((f, idx) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        const st = t + idx * 0.08;
+        osc.frequency.setValueAtTime(f, st);
+        gain.gain.setValueAtTime(0.24, st);
+        gain.gain.exponentialRampToValueAtTime(0.001, st + 0.24);
+        osc.connect(gain);
+        gain.connect(this.master);
+        osc.start(st);
+        osc.stop(st + 0.25);
+      });
+    }
+
+    // Crisp wall paper slap ("PETA!") with rising pitch
+    playWallSlap(index, total) {
+      if (!this.ctx || this.muted) return;
+      const t = this.ctx.currentTime;
+      const ratio = total > 1 ? index / (total - 1) : 1;
+
+      // Paper snap noise
+      if (this.noiseBuffer) {
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = 1600 + ratio * 1800;
+        const ng = this.ctx.createGain();
+        ng.gain.setValueAtTime(0.24, t);
+        ng.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
+        src.connect(filter);
+        filter.connect(ng);
+        ng.connect(this.master);
+        src.start(t);
+        src.stop(t + 0.06);
+      }
+
+      // Ascending tonal pop
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      const freq = 280 + ratio * 440;
+      osc.frequency.setValueAtTime(freq, t);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.35, t + 0.05);
+      gain.gain.setValueAtTime(0.2, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.075);
+      osc.connect(gain);
+      gain.connect(this.master);
+      osc.start(t);
+      osc.stop(t + 0.08);
+    }
+
+    playFinaleFanfare() {
+      if (!this.ctx || this.muted) return;
+      const t = this.ctx.currentTime;
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        const st = t + i * 0.07;
+        osc.frequency.setValueAtTime(f, st);
+        gain.gain.setValueAtTime(0.24, st);
+        gain.gain.exponentialRampToValueAtTime(0.001, st + 0.42);
+        osc.connect(gain);
+        gain.connect(this.master);
+        osc.start(st);
+        osc.stop(st + 0.45);
+      });
+    }
+  }
+
+  const sfx = new SoundEngine();
+
+  // =========================================================================
+  // 4. THREE.JS SCENE, LIGHTING & PROCEDURAL TEXTURES
+  // =========================================================================
+  const canvas = document.getElementById('webgl-canvas');
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: !isLowSpec,
+    alpha: false,
+    preserveDrawingBuffer: true, // Needed for X share capture
+    powerPreference: 'high-performance'
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_DPR));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputEncoding = THREE.sRGBEncoding;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xCBD2DC);
+
+  const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+
+  // Chic bright light-gray studio lighting
+  const hemiLight = new THREE.HemisphereLight(0xFFFFFF, 0xC6CDD8, 0.84);
+  scene.add(hemiLight);
+
+  const dirLight = new THREE.DirectionalLight(0xFFFFFF, 0.78);
+  dirLight.position.set(4.5, 9.5, 6.5);
+  dirLight.castShadow = true;
+  dirLight.shadow.mapSize.width = SHADOW_MAP_SIZE;
+  dirLight.shadow.mapSize.height = SHADOW_MAP_SIZE;
+  dirLight.shadow.camera.near = 1;
+  dirLight.shadow.camera.far = 28;
+  dirLight.shadow.camera.left = -8;
+  dirLight.shadow.camera.right = 8;
+  dirLight.shadow.camera.top = 8;
+  dirLight.shadow.camera.bottom = -8;
+  dirLight.shadow.bias = -0.001;
+  scene.add(dirLight);
+
+  const rimLight = new THREE.DirectionalLight(0xE2E8F0, 0.34);
+  rimLight.position.set(-5, 4, -3);
+  scene.add(rimLight);
+
+  // --- Procedural Textures ---
+  function makeContactShadowTexture() {
+    const size = 128;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(size * 0.5, size * 0.5, size * 0.06, size * 0.5, size * 0.5, size * 0.48);
+    grad.addColorStop(0, 'rgba(15, 23, 42, 0.22)');
+    grad.addColorStop(0.55, 'rgba(15, 23, 42, 0.08)');
+    grad.addColorStop(1, 'rgba(15, 23, 42, 0.0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, size, size);
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+  const contactShadowTexture = makeContactShadowTexture();
+
+  function makeWoodTexture() {
+    // Clean, minimal matte studio tabletop matching the video's bright soft-gray surface
+    const c = document.createElement('canvas');
+    c.width = isLowSpec ? 256 : 512;
+    c.height = isLowSpec ? 256 : 512;
+    const g = c.getContext('2d');
+    g.fillStyle = '#B5BDC8';
+    g.fillRect(0, 0, c.width, c.height);
+    for (let i = 0; i < 900; i++) {
+      const x = Math.random() * c.width;
+      const y = Math.random() * c.height;
+      g.fillStyle = Math.random() > 0.5 ? 'rgba(148,156,168,0.035)' : 'rgba(255,255,255,0.08)';
+      g.fillRect(x, y, 2, 2);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  function makeWallTexture() {
+    // Chic matte studio gray wall (toned down so white copy papers pop clearly)
+    const c = document.createElement('canvas');
+    c.width = isLowSpec ? 256 : 512;
+    c.height = isLowSpec ? 256 : 512;
+    const g = c.getContext('2d');
+    g.fillStyle = '#BFC6D2';
+    g.fillRect(0, 0, c.width, c.height);
+    for (let i = 0; i < 1800; i++) {
+      const x = Math.random() * c.width;
+      const y = Math.random() * c.height;
+      g.fillStyle = Math.random() > 0.5 ? 'rgba(130,140,155,0.055)' : 'rgba(255,255,255,0.12)';
+      g.fillRect(x, y, 2, 2);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(3, 3);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  function makeStampLabelTexture() {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 256;
+    const g = c.getContext('2d');
+    g.clearRect(0, 0, 512, 256);
+
+    function pillPath(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+
+    // Bold, large-font rounded-rectangle pill label filling the 512x256 texture cleanly
+    g.save();
+    pillPath(g, 12, 12, 488, 232, 76);
+    g.fillStyle = '#FFF5DC';
+    g.fill();
+    g.lineWidth = 10;
+    g.strokeStyle = '#C2410C';
+    g.stroke();
+
+    pillPath(g, 28, 26, 456, 204, 62);
+    const labelGrad = g.createLinearGradient(0, 26, 0, 230);
+    labelGrad.addColorStop(0, '#FF7A18');
+    labelGrad.addColorStop(1, '#D9480F');
+    g.fillStyle = labelGrad;
+    g.fill();
+
+    // Crisp inner highlight border
+    pillPath(g, 38, 36, 436, 184, 54);
+    g.lineWidth = 4;
+    g.strokeStyle = 'rgba(255, 232, 140, 0.88)';
+    g.stroke();
+
+    // Large, punchy brand typography with uniform character spacing
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = '900 88px "M PLUS Rounded 1c", sans-serif';
+    g.lineWidth = 7;
+    g.lineJoin = 'round';
+    g.strokeStyle = '#7C2D12';
+    const noriChars = ['ノ', 'リ', 'ノ', 'リ'];
+    const noriStep = 84;
+    const noriStart = 256 - ((noriChars.length - 1) * noriStep) / 2;
+    noriChars.forEach((ch, idx) => {
+      const cx = noriStart + idx * noriStep;
+      g.strokeText(ch, cx, 98);
+      g.fillStyle = '#FFD829';
+      g.fillText(ch, cx, 98);
+    });
+
+    g.font = '900 46px "M PLUS Rounded 1c", sans-serif';
+    g.lineWidth = 5;
+    g.strokeStyle = '#7C2D12';
+    const stampChars = ['S', 'T', 'A', 'M', 'P'];
+    const stampStep = 40;
+    const stampStart = 256 - ((stampChars.length - 1) * stampStep) / 2;
+    stampChars.forEach((ch, idx) => {
+      const cx = stampStart + idx * stampStep;
+      g.strokeText(ch, cx, 178);
+      g.fillStyle = '#FFFFFF';
+      g.fillText(ch, cx, 178);
+    });
+    g.restore();
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  // Blank back-of-paper texture (used during play so numbers stay hidden on the underside)
+  function makeBlankPaperTexture() {
+    // Pure, borderless matte white copy paper (コピー紙)
+    const size = isLowSpec ? 192 : 256;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const g = c.getContext('2d');
+    g.fillStyle = '#FCFCFD';
+    g.fillRect(0, 0, size, size);
+    // Ultra-subtle copy-paper grain
+    g.fillStyle = 'rgba(148, 163, 184, 0.04)';
+    for (let i = 0; i < 180; i++) {
+      g.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+  const blankPaperTexture = makeBlankPaperTexture();
+
+  // Glossy circular glue spot texture stamped onto the back of passing papers
+  function makeGlueSpotTexture() {
+    const size = 128;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(size * 0.5, size * 0.5, size * 0.08, size * 0.5, size * 0.5, size * 0.46);
+    grad.addColorStop(0, 'rgba(255, 214, 92, 0.72)');
+    grad.addColorStop(0.62, 'rgba(255, 178, 56, 0.58)');
+    grad.addColorStop(0.88, 'rgba(255, 198, 92, 0.35)');
+    grad.addColorStop(1, 'rgba(255, 198, 92, 0.0)');
+    g.fillStyle = grad;
+    g.beginPath();
+    g.arc(size * 0.5, size * 0.5, size * 0.46, 0, Math.PI * 2);
+    g.fill();
+    // Specular wet highlight arc
+    g.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+    g.lineWidth = 4;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.arc(size * 0.5, size * 0.5, size * 0.31, -Math.PI * 0.78, -Math.PI * 0.32);
+    g.stroke();
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+  const glueSpotTexture = makeGlueSpotTexture();
+
+  // Numbered paper texture cache (lightweight 256x256 per paper number)
+  const paperTextureCache = new Map();
+  function getNumberedPaperTexture(num, hasGlue = true) {
+    const key = `${num}_${hasGlue ? 1 : 0}`;
+    if (paperTextureCache.has(key)) return paperTextureCache.get(key);
+
+    const size = isLowSpec ? 192 : 256;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const g = c.getContext('2d');
+
+    // Pure borderless white copy paper (コピー紙)
+    g.fillStyle = '#FCFCFD';
+    g.fillRect(0, 0, size, size);
+
+    // Subtle glistening glue circle in center if glued
+    if (hasGlue) {
+      const grad = g.createRadialGradient(size * 0.5, size * 0.5, size * 0.04, size * 0.5, size * 0.5, size * 0.34);
+      grad.addColorStop(0, 'rgba(255, 224, 130, 0.34)');
+      grad.addColorStop(0.75, 'rgba(255, 186, 73, 0.24)');
+      grad.addColorStop(1, 'rgba(255, 186, 73, 0.0)');
+      g.fillStyle = grad;
+      g.beginPath();
+      g.arc(size * 0.5, size * 0.5, size * 0.34, 0, Math.PI * 2);
+      g.fill();
+    }
+
+    // Simple clean number in the center
+    const text = String(num);
+    g.fillStyle = '#231815';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const fontSize = text.length >= 3 ? size * 0.42 : (text.length === 2 ? size * 0.50 : size * 0.56);
+    g.font = `900 ${Math.round(fontSize)}px "M PLUS Rounded 1c", sans-serif`;
+    g.fillText(text, size * 0.5, size * 0.52);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    paperTextureCache.set(key, tex);
+    return tex;
+  }
+
+  // =========================================================================
+  // 5. BUILD 3D ENVIRONMENT: DESK GROUP & WALL GROUP
+  // =========================================================================
+
+  // --- A. Desk & Gameplay Group ---
+  const deskGroup = new THREE.Group();
+  scene.add(deskGroup);
+
+  const deskGeo = new THREE.BoxGeometry(26, 0.6, 14);
+  const deskMat = new THREE.MeshStandardMaterial({
+    map: makeWoodTexture(),
+    roughness: 0.72,
+    metalness: 0.02
+  });
+  const deskMesh = new THREE.Mesh(deskGeo, deskMat);
+  deskMesh.position.set(0, -0.3, 0);
+  deskMesh.receiveShadow = true;
+  deskGroup.add(deskMesh);
+
+  // Soft glow halo texture for when the target circle hits the paper's center sweet spot
+  function makeTargetGlowTexture() {
+    const size = 128;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(size * 0.5, size * 0.5, size * 0.34, size * 0.5, size * 0.5, size * 0.50);
+    grad.addColorStop(0, 'rgba(255, 61, 0, 0.0)');
+    grad.addColorStop(0.42, 'rgba(255, 77, 20, 0.42)');
+    grad.addColorStop(0.68, 'rgba(255, 102, 48, 0.30)');
+    grad.addColorStop(1, 'rgba(255, 61, 0, 0.0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, size, size);
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  // Single clean target circle directly on the simple studio desk under the stamp
+  // 3 states: gray (off paper) -> orange (on paper) -> bright glowing yellow (paper center!)
+  const targetRingGeo = new THREE.RingGeometry(0.45, 0.51, 40);
+  const targetRingMat = new THREE.MeshBasicMaterial({
+    color: 0x64748B,
+    transparent: true,
+    opacity: 0.42,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const targetRing = new THREE.Mesh(targetRingGeo, targetRingMat);
+  targetRing.rotation.x = -Math.PI / 2;
+  targetRing.position.set(0, 0.026, 0);
+  targetRing.renderOrder = 4;
+  deskGroup.add(targetRing);
+
+  const targetGlowMat = new THREE.MeshBasicMaterial({
+    map: makeTargetGlowTexture(),
+    transparent: true,
+    opacity: 0,
+    depthWrite: false
+  });
+  const targetGlow = new THREE.Mesh(new THREE.PlaneGeometry(1.14, 1.14), targetGlowMat);
+  targetGlow.rotation.x = -Math.PI / 2;
+  targetGlow.position.set(0, 0.024, 0);
+  targetGlow.renderOrder = 3;
+  deskGroup.add(targetGlow);
+
+  // Left-to-right flowing copy paper pool lying completely flat on the studio desk (no floating drop shadow!)
+  const FLOW_PAPER_SIZE = 1.44;
+  const FLOW_PAPER_HEIGHT = 1.78;
+  const flowPaperGeo = new THREE.PlaneGeometry(FLOW_PAPER_SIZE, FLOW_PAPER_HEIGHT);
+  const flowPaperMat = new THREE.MeshStandardMaterial({
+    map: blankPaperTexture,
+    roughness: 0.90
+  });
+  const glueSpotGeo = new THREE.PlaneGeometry(0.92, 0.92);
+  const glueSpotMat = new THREE.MeshBasicMaterial({
+    map: glueSpotTexture,
+    transparent: true,
+    opacity: 0.95,
+    depthWrite: false
+  });
+
+  const FLOW_POOL_SIZE = 18;
+  const flowPaperPool = [];
+  for (let i = 0; i < FLOW_POOL_SIZE; i++) {
+    const group = new THREE.Group();
+
+    const sheet = new THREE.Mesh(flowPaperGeo, flowPaperMat);
+    sheet.rotation.x = -Math.PI / 2;
+    sheet.receiveShadow = true;
+    group.add(sheet);
+
+    const glue = new THREE.Mesh(glueSpotGeo, glueSpotMat);
+    glue.rotation.x = -Math.PI / 2;
+    glue.position.y = 0.006;
+    glue.visible = false;
+    group.add(glue);
+
+    group.position.set(-12, 0.008 + (i % 4) * 0.001, 0);
+    group.visible = false;
+    deskGroup.add(group);
+    flowPaperPool.push({ group, glue });
+  }
+
+  // --- B. The Hero 3D Model: Sculpted Stamp Glue (Arabic Yamato Stamp inspired, circular contact mouth) ---
+  function createStampGlueModel() {
+    const body = new THREE.Group();
+
+    // 1) Distinct bright-orange glue-dispensing mouth / nozzle assembly at bottom
+    const mouthPts = [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.50, 0.0),
+      new THREE.Vector2(0.56, 0.03),
+      new THREE.Vector2(0.58, 0.11),
+      new THREE.Vector2(0.62, 0.14),
+      new THREE.Vector2(0.62, 0.20),
+      new THREE.Vector2(0.54, 0.22),
+      new THREE.Vector2(0.0, 0.22)
+    ];
+    const spongeGeo = new THREE.LatheGeometry(mouthPts, 36);
+    const spongeMat = new THREE.MeshStandardMaterial({
+      color: 0xFF6B00,
+      roughness: 0.42,
+      metalness: 0.03
+    });
+    const spongeMesh = new THREE.Mesh(spongeGeo, spongeMat);
+    body.add(spongeMesh);
+
+    // Vibrant orange rim accent ring around the dispensing mouth
+    const mouthRim = new THREE.Mesh(
+      new THREE.TorusGeometry(0.58, 0.032, 12, 36),
+      new THREE.MeshStandardMaterial({ color: 0xFF851B, roughness: 0.32 })
+    );
+    mouthRim.rotation.x = Math.PI / 2;
+    mouthRim.position.y = 0.14;
+    body.add(mouthRim);
+
+    // 2) Inner translucent liquid glue (液体のり) sitting right against the thin bottle wall
+    const liquidPts = [
+      new THREE.Vector2(0.0, 0.18),
+      new THREE.Vector2(0.64, 0.19),
+      new THREE.Vector2(0.71, 0.36),
+      new THREE.Vector2(0.81, 0.43),
+      new THREE.Vector2(0.83, 0.54),
+      new THREE.Vector2(0.82, 0.72),
+      new THREE.Vector2(0.78, 0.75),
+      new THREE.Vector2(0.0, 0.74)
+    ];
+    const liquidGeo = new THREE.LatheGeometry(liquidPts, 40);
+    const liquidMat = new THREE.MeshStandardMaterial({
+      color: 0xFFBE3B,
+      emissive: 0xFF9400,
+      emissiveIntensity: 0.18,
+      roughness: 0.07,
+      metalness: 0.02,
+      transparent: true,
+      opacity: 0.72
+    });
+    const liquidMesh = new THREE.Mesh(liquidGeo, liquidMat);
+    liquidMesh.renderOrder = 1;
+    body.add(liquidMesh);
+
+    // Glistening liquid surface meniscus at top of liquid glue level
+    const meniscus = new THREE.Mesh(
+      new THREE.CircleGeometry(0.79, 36),
+      new THREE.MeshStandardMaterial({
+        color: 0xFFE38A,
+        emissive: 0xFFA600,
+        emissiveIntensity: 0.16,
+        roughness: 0.05,
+        transparent: true,
+        opacity: 0.84
+      })
+    );
+    meniscus.rotation.x = -Math.PI / 2;
+    meniscus.position.y = 0.748;
+    meniscus.renderOrder = 1;
+    body.add(meniscus);
+
+    // Tiny glossy air bubbles suspended inside the liquid glue
+    const bubbleMat = new THREE.MeshStandardMaterial({
+      color: 0xFFFFFF,
+      roughness: 0.04,
+      transparent: true,
+      opacity: 0.62
+    });
+    const bubble1 = new THREE.Mesh(new THREE.SphereGeometry(0.055, 14, 14), bubbleMat);
+    bubble1.position.set(-0.34, 0.58, 0.56);
+    bubble1.renderOrder = 1;
+    body.add(bubble1);
+    const bubble2 = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 12), bubbleMat);
+    bubble2.position.set(0.36, 0.48, 0.58);
+    bubble2.renderOrder = 1;
+    body.add(bubble2);
+
+    // 3) Thin crystal-clear acrylic lower bottle skirt (starts cleanly above the orange mouth)
+    const skirtPts = [
+      new THREE.Vector2(0.62, 0.15),
+      new THREE.Vector2(0.68, 0.17),
+      new THREE.Vector2(0.73, 0.36),
+      new THREE.Vector2(0.75, 0.41)
+    ];
+    const skirtGeo = new THREE.LatheGeometry(skirtPts, 40);
+    const skirtMat = new THREE.MeshStandardMaterial({
+      color: 0xFFFFFF,
+      roughness: 0.05,
+      metalness: 0.06,
+      transparent: true,
+      opacity: 0.26,
+      depthWrite: false
+    });
+    const skirtMesh = new THREE.Mesh(skirtGeo, skirtMat);
+    skirtMesh.renderOrder = 2;
+    body.add(skirtMesh);
+
+    // 4) Thin-walled glossy translucent amber-orange outer bottle shell
+    const capPts = [
+      new THREE.Vector2(0.75, 0.39),
+      new THREE.Vector2(0.84, 0.42),
+      new THREE.Vector2(0.87, 0.52),
+      new THREE.Vector2(0.86, 0.74),
+      new THREE.Vector2(0.81, 0.87),
+      new THREE.Vector2(0.68, 0.96),
+      new THREE.Vector2(0.45, 1.00),
+      new THREE.Vector2(0.0, 1.01)
+    ];
+    const capGeo = new THREE.LatheGeometry(capPts, 44);
+    const capMat = new THREE.MeshStandardMaterial({
+      color: 0xFF7A18,
+      roughness: 0.06,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 0.36,
+      depthWrite: false
+    });
+    const capMesh = new THREE.Mesh(capGeo, capMat);
+    capMesh.renderOrder = 2;
+    body.add(capMesh);
+
+    // Thin crisp seam ring between lower clear skirt and upper bottle dome
+    const seamRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.76, 0.018, 10, 40),
+      new THREE.MeshStandardMaterial({
+        color: 0xFFA94D,
+        roughness: 0.16,
+        transparent: true,
+        opacity: 0.65
+      })
+    );
+    seamRing.rotation.x = Math.PI / 2;
+    seamRing.position.y = 0.40;
+    seamRing.renderOrder = 2;
+    body.add(seamRing);
+
+    // 5) Larger, crisp undistorted front pill label (exact 2:1 surface aspect for 512x256 texture!)
+    const labelRadius = 0.876;
+    const labelHeight = 0.43;
+    const labelTheta = (labelHeight * 2.0) / labelRadius;
+    const labelGeo = new THREE.CylinderGeometry(
+      labelRadius,
+      labelRadius,
+      labelHeight,
+      32,
+      1,
+      true,
+      -labelTheta / 2,
+      labelTheta
+    );
+    const labelMat = new THREE.MeshStandardMaterial({
+      map: makeStampLabelTexture(),
+      transparent: true,
+      roughness: 0.25,
+      depthWrite: false
+    });
+    const labelMesh = new THREE.Mesh(labelGeo, labelMat);
+    labelMesh.position.y = 0.64;
+    labelMesh.renderOrder = 3;
+    body.add(labelMesh);
+
+    return body;
+  }
+
+  const stampRoot = new THREE.Group();
+  stampRoot.position.set(0, 1.35, 0);
+  deskGroup.add(stampRoot);
+
+  const stampBody = createStampGlueModel();
+  stampRoot.add(stampBody);
+
+  // Whisper-soft contact AO shadow on the desk directly under the stamp (fades gently as it lifts)
+  const deskStampContactAO = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.55, 1.55),
+    new THREE.MeshBasicMaterial({
+      map: contactShadowTexture,
+      transparent: true,
+      opacity: 0.45,
+      depthWrite: false
+    })
+  );
+  deskStampContactAO.rotation.x = -Math.PI / 2;
+  deskStampContactAO.position.set(0, 0.022, 0);
+  deskGroup.add(deskStampContactAO);
+
+  // --- C. Juicy Sparkle / Glue Droplet Particles Pool ---
+  const PARTICLE_POOL_SIZE = 32;
+  const particleGeo = new THREE.SphereGeometry(0.065, 8, 8);
+  const particlePool = [];
+  for (let i = 0; i < PARTICLE_POOL_SIZE; i++) {
+    const pm = new THREE.Mesh(
+      particleGeo,
+      new THREE.MeshBasicMaterial({ color: 0xFFD829, transparent: true, opacity: 1 })
+    );
+    pm.visible = false;
+    scene.add(pm);
+    particlePool.push({ mesh: pm, active: false, t: 0, life: 0.45, vx: 0, vy: 0, vz: 0 });
+  }
+
+  function spawnParticles(pos, colorHex, count = 10, spread = 1.0) {
+    let spawned = 0;
+    for (let i = 0; i < particlePool.length && spawned < count; i++) {
+      const p = particlePool[i];
+      if (!p.active) {
+        p.active = true;
+        p.t = 0;
+        p.life = 0.35 + Math.random() * 0.25;
+        p.mesh.position.copy(pos);
+        p.mesh.material.color.setHex(colorHex);
+        p.mesh.material.opacity = 1;
+        p.mesh.scale.setScalar(0.7 + Math.random() * 0.7);
+        p.mesh.visible = true;
+        const angle = (Math.PI * 2 * spawned) / count + Math.random() * 0.4;
+        const spd = (1.6 + Math.random() * 2.2) * spread;
+        p.vx = Math.cos(angle) * spd;
+        p.vy = (1.8 + Math.random() * 2.4) * spread;
+        p.vz = Math.sin(angle) * spd;
+        spawned++;
+      }
+    }
+  }
+
+  // --- D. Back Wall & Finale Group ---
+  const wallGroup = new THREE.Group();
+  wallGroup.position.set(0, 5.2, -5.2);
+  scene.add(wallGroup);
+
+  const wallMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(34, 24),
+    new THREE.MeshStandardMaterial({
+      map: makeWallTexture(),
+      roughness: 0.92
+    })
+  );
+  wallMesh.receiveShadow = true;
+  wallGroup.add(wallMesh);
+
+  // Chic modern studio-gray baseboard along bottom of wall
+  const baseboard = new THREE.Mesh(
+    new THREE.BoxGeometry(34, 0.55, 0.16),
+    new THREE.MeshStandardMaterial({ color: 0x9AA4B3, roughness: 0.75 })
+  );
+  baseboard.position.set(0, -5.2, 0.08);
+  wallGroup.add(baseboard);
+
+  // Container for slapped numbered papers on the wall
+  const wallPapersGroup = new THREE.Group();
+  wallGroup.add(wallPapersGroup);
+
+  const sharedWallPaperGeo = new THREE.PlaneGeometry(1, 1);
+  let wallPaperEntries = [];
+
+  // =========================================================================
+  // 6. CAMERA PRESETS (Responsive portrait & landscape)
+  // =========================================================================
+  const camPos = new THREE.Vector3();
+  const camTarget = new THREE.Vector3();
+  const camGoalPos = new THREE.Vector3();
+  const camGoalTarget = new THREE.Vector3();
+  let shakeIntensity = 0;
+
+  function getDeskCameraPose() {
+    const aspect = window.innerWidth / window.innerHeight;
+    const isPortrait = aspect < 0.85;
+    if (isPortrait) {
+      return {
+        pos: new THREE.Vector3(0, 5.5, 7.0),
+        target: new THREE.Vector3(0, 0.45, 0.05)
+      };
+    }
+    return {
+      pos: new THREE.Vector3(0, 4.7, 6.0),
+      target: new THREE.Vector3(0, 0.45, 0)
+    };
+  }
+
+  function getWallOverviewPose(gridW, gridH) {
+    const aspect = window.innerWidth / window.innerHeight;
+    const fovRad = THREE.MathUtils.degToRad(camera.fov);
+    const pad = 1.24;
+    const distH = (gridH * pad) / (2 * Math.tan(fovRad / 2));
+    const distW = (gridW * pad) / (2 * Math.tan(fovRad / 2) * aspect);
+    const dist = Math.max(distH, distW, 4.8);
+    return {
+      pos: new THREE.Vector3(0, wallGroup.position.y, wallGroup.position.z + dist),
+      target: new THREE.Vector3(0, wallGroup.position.y, wallGroup.position.z)
+    };
+  }
+
+  function snapCameraToDesk() {
+    const pose = getDeskCameraPose();
+    camPos.copy(pose.pos);
+    camTarget.copy(pose.target);
+    camGoalPos.copy(pose.pos);
+    camGoalTarget.copy(pose.target);
+    camera.position.copy(camPos);
+    camera.lookAt(camTarget);
+  }
+  snapCameraToDesk();
+
+  // =========================================================================
+  // 7. GAME STATE & RHYTHM ENGINE
+  // =========================================================================
+  const STATE = {
+    TITLE: 'TITLE',
+    COUNTDOWN: 'COUNTDOWN',
+    PLAYING: 'PLAYING',
+    TIMEUP_PAUSE: 'TIMEUP_PAUSE',
+    WALL_SLAP: 'WALL_SLAP',
+    ZOOM_LAST: 'ZOOM_LAST',
+    RESULT: 'RESULT'
+  };
+
+  let gameState = STATE.TITLE;
+  let currentSong = SONGS[0];
+  let lastSongIndex = -1;
+
+  // Rhythm tracking (anchored to AudioContext clock)
+  let songStartTime = 0;
+  let nextStepIndex = 0;
+  let stepDuration = 0.12;
+  let beatDuration = 0.48;
+  let leadInSec = 0.85;
+  let activeNotes = []; // { time, hit, missed, ringIndex }
+
+  // Score & stats
+  let gluedCount = 0;
+  let totalSpawnedNotes = 0;
+  let perfectCount = 0;
+  let greatCount = 0;
+  let goodCount = 0;
+  let centerAccuracySum = 0;
+  let combo = 0;
+  let maxCombo = 0;
+  let timeRemaining = GAME_DURATION;
+  let bestScore = 0;
+  try {
+    bestScore = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10) || 0;
+  } catch (e) {
+    bestScore = 0;
+  }
+
+  // Title demo stamp trigger index
+  let lastTitleDemoStep = -1;
+
+  // Stamp animation spring state
+  let stampY = 1.35;
+  let stampVelY = 0;
+  let stampScaleX = 1;
+  let stampScaleY = 1;
+  let stampTiltZ = 0;
+  let stampBouncePhase = 0;
+  let targetPulse = 0;
+
+  // Wall finale state
+  let finaleTimer = 0;
+  let nextSlapIdx = 0;
+  let slapInterval = 0.08;
+  let lastPaperWorldPos = new THREE.Vector3();
+  let lastPaperSize = 1.0;
+
+  // =========================================================================
+  // 8. DOM REFERENCES
+  // =========================================================================
+  const elTitleScreen = document.getElementById('title-screen');
+  const elBtnStart = document.getElementById('btn-start');
+  const elTitleBest = document.getElementById('title-best');
+  const elTitleMute = document.getElementById('title-mute-btn');
+  const elHud = document.getElementById('hud');
+  const elHudTimer = document.getElementById('hud-timer');
+  const elHudScore = document.getElementById('hud-score-num');
+  const elSongMarqueeA = document.getElementById('song-marquee-a');
+  const elSongMarqueeB = document.getElementById('song-marquee-b');
+  const SVG_SOUND_ON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>';
+  const SVG_SOUND_OFF = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>';
+  const elJudgeText = document.getElementById('judge-text');
+  const elComboDisplay = document.getElementById('combo-display');
+  const elBannerText = document.getElementById('banner-text');
+  const elFinaleCounter = document.getElementById('finale-counter');
+  const elResultScreen = document.getElementById('result-screen');
+  const elRankBadge = document.getElementById('result-rank-badge');
+  const elRankTitle = document.getElementById('result-rank-title');
+  const elNewBest = document.getElementById('result-new-best');
+  const elResultSong = document.getElementById('result-song-line');
+  const elStatTotal = document.getElementById('stat-total');
+  const elStatPerfect = document.getElementById('stat-perfect');
+  const elStatCombo = document.getElementById('stat-combo');
+  const elBtnRetry = document.getElementById('btn-retry');
+  const elBtnShareX = document.getElementById('btn-share-x');
+  const elToast = document.getElementById('toast');
+
+  function updateBestDisplay() {
+    if (bestScore > 0) {
+      elTitleBest.textContent = `ベスト ${bestScore} 枚`;
+      elTitleBest.style.display = 'inline-block';
+    }
+  }
+  updateBestDisplay();
+
+  let toastTimer = null;
+  function showToast(msg) {
+    elToast.textContent = msg;
+    elToast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => elToast.classList.remove('show'), 2600);
+  }
+
+  function showBanner(text) {
+    elBannerText.classList.remove('show');
+    void elBannerText.offsetWidth;
+    elBannerText.textContent = text;
+    elBannerText.classList.add('show');
+  }
+
+  function showJudge(label, cls) {
+    elJudgeText.className = '';
+    void elJudgeText.offsetWidth;
+    elJudgeText.textContent = label;
+    elJudgeText.className = `pop ${cls}`;
+  }
+
+  function updateComboUI() {
+    if (combo >= 2) {
+      elComboDisplay.textContent = `${combo} COMBO!`;
+      elComboDisplay.classList.add('show', 'bump');
+      setTimeout(() => elComboDisplay.classList.remove('bump'), 110);
+    } else {
+      elComboDisplay.classList.remove('show');
+    }
+  }
+
+  function syncMuteIcons() {
+    elTitleMute.innerHTML = sfx.muted ? SVG_SOUND_OFF : SVG_SOUND_ON;
+  }
+
+  function toggleMute(e) {
+    if (e) e.stopPropagation();
+    sfx.init();
+    sfx.setMuted(!sfx.muted);
+    syncMuteIcons();
+  }
+  elTitleMute.addEventListener('click', toggleMute);
+
+  // =========================================================================
+  // 9. SONG PICKING & SCHEDULER
+  // =========================================================================
+  function pickRandomSong() {
+    let idx = Math.floor(Math.random() * SONGS.length);
+    if (SONGS.length > 1 && idx === lastSongIndex) {
+      idx = (idx + 1 + Math.floor(Math.random() * (SONGS.length - 1))) % SONGS.length;
+    }
+    lastSongIndex = idx;
+    return SONGS[idx];
+  }
+
+  function clearWallPapers() {
+    while (wallPapersGroup.children.length > 0) {
+      const child = wallPapersGroup.children[0];
+      wallPapersGroup.remove(child);
+      if (child.material) child.material.dispose();
+    }
+    wallPaperEntries = [];
+  }
+
+  function clearFlowPapers() {
+    flowPaperPool.forEach((f) => {
+      f.group.visible = false;
+      f.glue.visible = false;
+    });
+  }
+
+  function getAvgCenterPct() {
+    return gluedCount > 0 ? (centerAccuracySum / gluedCount) * 100 : 0;
+  }
+
+  function startNewGame() {
+    sfx.init();
+    currentSong = pickRandomSong();
+    beatDuration = 60 / currentSong.bpm;
+    stepDuration = beatDuration / 4; // 16th note
+    leadInSec = Math.max(0.75, beatDuration * 1.85);
+
+    gluedCount = 0;
+    totalSpawnedNotes = 0;
+    perfectCount = 0;
+    greatCount = 0;
+    goodCount = 0;
+    centerAccuracySum = 0;
+    combo = 0;
+    maxCombo = 0;
+    timeRemaining = GAME_DURATION;
+    activeNotes = [];
+    nextStepIndex = 0;
+
+    deskGroup.visible = true;
+    clearWallPapers();
+    clearFlowPapers();
+
+    elHudScore.textContent = '0';
+    elHudTimer.textContent = GAME_DURATION.toFixed(1);
+    elHudTimer.classList.remove('urgent');
+    const songLabel = `♪ ${currentSong.name}  BPM ${currentSong.bpm}`;
+    elSongMarqueeA.textContent = songLabel;
+    elSongMarqueeB.textContent = songLabel;
+    elComboDisplay.classList.remove('show');
+    elFinaleCounter.classList.remove('show');
+
+    elTitleScreen.classList.add('hidden');
+    elTitleMute.style.display = 'none';
+    elResultScreen.classList.add('hidden');
+    elHud.classList.remove('hidden');
+
+    const pose = getDeskCameraPose();
+    camGoalPos.copy(pose.pos);
+    camGoalTarget.copy(pose.target);
+
+    // Quick rhythmic 3-2-1 countdown (1.35s total, snappy!)
+    gameState = STATE.COUNTDOWN;
+    let cd = 3;
+    showBanner('3');
+    sfx.playCountdown(false);
+
+    const cdInterval = setInterval(() => {
+      cd--;
+      if (cd > 0) {
+        showBanner(String(cd));
+        sfx.playCountdown(false);
+      } else {
+        clearInterval(cdInterval);
+        showBanner('START!');
+        sfx.playCountdown(true);
+        beginPlaying();
+      }
+    }, 450);
+  }
+
+  function beginPlaying() {
+    gameState = STATE.PLAYING;
+    songStartTime = sfx.now() + 0.08;
+    nextStepIndex = 0;
+    activeNotes = [];
+  }
+
+  // Schedule upcoming musical steps & stamp notes ahead of time (0.95s lookahead)
+  function scheduleSongSteps() {
+    if (gameState !== STATE.PLAYING) return;
+    const now = sfx.now();
+    const lookahead = Math.max(leadInSec + 0.75, beatDuration * 3.6, 1.95);
+
+    while (true) {
+      const stepTime = songStartTime + nextStepIndex * stepDuration;
+      const elapsedAtStep = stepTime - songStartTime;
+      if (elapsedAtStep > GAME_DURATION - 0.15) break;
+      if (stepTime > now + lookahead) break;
+
+      const barIdx = Math.floor(nextStepIndex / 16);
+      const stepInBar = nextStepIndex % 16;
+
+      // Choose this bar's rhythmic pattern first so BOTH audio accents AND paper positions share the exact same rhythm!
+      const pattern = barIdx === 0
+        ? currentSong.patterns[0]
+        : currentSong.patterns[barIdx % currentSong.patterns.length];
+      const isPaperBeat = pattern.includes(stepInBar) && elapsedAtStep >= beatDuration * 0.9;
+
+      // 1) Steady groove foundation (kick/snare/hat/bass/chord)
+      if (stepInBar === 0 || stepInBar === 8) {
+        sfx.playKick(stepTime);
+      }
+      if (stepInBar === 4 || stepInBar === 12) {
+        sfx.playSnare(stepTime);
+      }
+      if (stepInBar % 2 === 0) {
+        sfx.playHat(stepTime, stepInBar % 4 === 2);
+      }
+      if (stepInBar % 4 === 0) {
+        const bassIdx = (barIdx * 4 + stepInBar / 4) % currentSong.bassNotes.length;
+        sfx.playBass(stepTime, currentSong.bassNotes[bassIdx], beatDuration * 0.85);
+      }
+      if (stepInBar === 0 || stepInBar === 8) {
+        const chordIdx = (barIdx * 2 + (stepInBar === 8 ? 1 : 0)) % currentSong.chords.length;
+        sfx.playChord(stepTime, currentSong.chords[chordIdx], beatDuration * 1.7);
+      }
+
+      // 2) Lead melody & cue tick fire strictly ON the paper beats so music rhythm and paper spacing match 100%!
+      if (isPaperBeat) {
+        const noteSlot = pattern.indexOf(stepInBar);
+        const leadIdx = (barIdx * 4 + noteSlot) % currentSong.leadNotes.length;
+        sfx.playLead(stepTime, currentSong.leadNotes[leadIdx], stepDuration * 1.8);
+        sfx.playCueTick(stepTime);
+
+        totalSpawnedNotes++;
+        activeNotes.push({
+          time: stepTime,
+          hit: false,
+          missed: false,
+          glueOffsetX: 0,
+          hitTime: 0
+        });
+      }
+
+      nextStepIndex++;
+    }
+  }
+
+  // =========================================================================
+  // 10. PLAYER TAP INPUT & HIT JUDGMENT
+  // =========================================================================
+  function getPaperFlowSpeed() {
+    // Tempo-synced speed: 1 beat = 3.30 units so even 8th-note (0.5 beat = 1.65) keeps a clean gap > 1.44 copy paper width
+    return 3.30 / Math.max(0.36, beatDuration);
+  }
+
+  function triggerStampAction() {
+    if (gameState !== STATE.PLAYING) return;
+    sfx.init();
+
+    const now = sfx.now();
+
+    // Find closest unhit note
+    let bestNote = null;
+    let bestAbsDiff = Infinity;
+    for (let i = 0; i < activeNotes.length; i++) {
+      const n = activeNotes[i];
+      if (n.hit || n.missed) continue;
+      const diff = Math.abs(now - n.time);
+      if (diff < bestAbsDiff) {
+        bestAbsDiff = diff;
+        bestNote = n;
+      }
+    }
+
+    // Generous, fun mobile rhythm windows
+    const PERFECT_WIN = 0.088;
+    const GREAT_WIN = 0.160;
+    const GOOD_WIN = 0.235;
+
+    // Stamp slam animation regardless
+    stampY = 0.03;
+    stampVelY = 6.4;
+
+    if (bestNote && bestAbsDiff <= GOOD_WIN) {
+      bestNote.hit = true;
+      bestNote.hitTime = now;
+      // Record exact visual offset where the stamp landed relative to the paper's center
+      const flowSpeed = getPaperFlowSpeed();
+      const rawOffsetX = (bestNote.time - now) * flowSpeed;
+      const halfPaper = FLOW_PAPER_SIZE * 0.5;
+      bestNote.glueOffsetX = THREE.MathUtils.clamp(rawOffsetX, -halfPaper * 0.78, halfPaper * 0.78);
+
+      // Center precision score (1.0 = dead center, drops linearly toward paper edge)
+      const centerRatio = Math.max(0, 1 - Math.abs(rawOffsetX) / (halfPaper * 1.15));
+      centerAccuracySum += centerRatio;
+
+      gluedCount++;
+      combo++;
+      if (combo > maxCombo) maxCombo = combo;
+
+      let quality = 'GOOD';
+      let judgeLabel = 'GOOD!';
+      let judgeCls = 'judge-good';
+      let pColor = 0x60A5FA;
+
+      if (bestAbsDiff <= PERFECT_WIN) {
+        perfectCount++;
+        quality = 'PERFECT';
+        judgeLabel = 'PERFECT!';
+        judgeCls = 'judge-perfect';
+        pColor = 0xFFD829;
+        shakeIntensity = 0.085;
+      } else if (bestAbsDiff <= GREAT_WIN) {
+        greatCount++;
+        quality = 'GREAT';
+        judgeLabel = 'GREAT!';
+        judgeCls = 'judge-great';
+        pColor = 0x4ADE80;
+        shakeIntensity = 0.045;
+      } else {
+        goodCount++;
+        shakeIntensity = 0.02;
+      }
+
+      // Juicy squash-and-stretch
+      stampScaleX = 1.26;
+      stampScaleY = 0.72;
+      stampTiltZ = (Math.random() - 0.5) * 0.16;
+      targetPulse = 1.0;
+
+      sfx.playStamp(quality, combo);
+      showJudge(judgeLabel, judgeCls);
+      updateComboUI();
+      elHudScore.textContent = String(gluedCount);
+
+      spawnParticles(new THREE.Vector3(0, 0.14, 0), pColor, quality === 'PERFECT' ? 12 : 7, 1.0);
+    } else {
+      // Off-beat tap
+      combo = 0;
+      updateComboUI();
+      stampScaleX = 1.08;
+      stampScaleY = 0.88;
+      stampTiltZ = (Math.random() > 0.5 ? 1 : -1) * 0.28;
+      sfx.playMiss();
+      showJudge('おっと！', 'judge-miss');
+    }
+  }
+
+  // Zero-latency pointerdown on canvas
+  canvas.addEventListener('pointerdown', (e) => {
+    if (gameState === STATE.PLAYING) {
+      e.preventDefault();
+      triggerStampAction();
+    }
+  }, { passive: false });
+
+  // Keyboard support
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat) return;
+    if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyZ' || e.code === 'KeyX') {
+      if (gameState === STATE.PLAYING) {
+        e.preventDefault();
+        triggerStampAction();
+      } else if (gameState === STATE.TITLE) {
+        e.preventDefault();
+        startNewGame();
+      }
+    }
+  });
+
+  elBtnStart.addEventListener('click', () => startNewGame());
+  elBtnRetry.addEventListener('click', () => startNewGame());
+
+  // =========================================================================
+  // 11. TIME UP → WALL SLAPPING FINALE (Top-Left to Bottom-Right) → ZOOM LAST
+  // =========================================================================
+  function triggerTimeUp() {
+    gameState = STATE.TIMEUP_PAUSE;
+    timeRemaining = 0;
+    elHudTimer.textContent = '0.0';
+    elHudTimer.classList.remove('urgent');
+    elComboDisplay.classList.remove('show');
+
+    showBanner('TIME UP!');
+    sfx.playTimeUp();
+
+    finaleTimer = 0;
+  }
+
+  function prepareWallFinale() {
+    gameState = STATE.WALL_SLAP;
+    deskGroup.visible = false;
+    elHud.classList.add('hidden');
+    clearWallPapers();
+
+    const total = Math.max(gluedCount, 1); // If 0, show a single "0" paper cleanly
+    const isZero = gluedCount === 0;
+    const aspect = window.innerWidth / window.innerHeight;
+
+    // Compute balanced grid dimensions (cols x rows) matching viewport aspect
+    const cols = Math.max(1, Math.ceil(Math.sqrt(total * Math.max(0.65, Math.min(1.5, aspect * 1.15)))));
+    const rows = Math.max(1, Math.ceil(total / cols));
+
+    const maxGridW = aspect < 0.85 ? 6.6 : 10.8;
+    const maxGridH = aspect < 0.85 ? 8.8 : 6.4;
+    const spacing = Math.min(maxGridW / cols, maxGridH / rows, 1.85);
+    const paperSize = spacing * 0.88;
+    lastPaperSize = paperSize;
+
+    const totalW = (cols - 1) * spacing + paperSize;
+    const totalH = (rows - 1) * spacing + paperSize;
+
+    const startX = -((cols - 1) * spacing) / 2;
+    const startY = ((rows - 1) * spacing) / 2;
+
+    for (let i = 0; i < total; i++) {
+      const r = Math.floor(i / cols);
+      const c = i % cols;
+      const numLabel = isZero ? 0 : (i + 1);
+
+      const mat = new THREE.MeshStandardMaterial({
+        map: getNumberedPaperTexture(numLabel, !isZero),
+        roughness: 0.85
+      });
+      const mesh = new THREE.Mesh(sharedWallPaperGeo, mat);
+      mesh.scale.set(paperSize, paperSize, 1);
+
+      const targetX = startX + c * spacing;
+      const targetY = startY - r * spacing;
+      const targetZ = 0.04 + i * 0.0012;
+      const rotZ = (Math.random() - 0.5) * 0.09; // Natural hand-pasted tilt
+
+      mesh.position.set(targetX, targetY, targetZ + 2.6);
+      mesh.rotation.z = rotZ + (Math.random() - 0.5) * 0.5;
+      mesh.visible = false;
+      wallPapersGroup.add(mesh);
+
+      wallPaperEntries.push({
+        mesh,
+        targetX,
+        targetY,
+        targetZ,
+        targetRotZ: rotZ,
+        started: false,
+        animT: 0,
+        number: numLabel
+      });
+    }
+
+    // Store world position of the final paper for zoom!
+    const lastEntry = wallPaperEntries[wallPaperEntries.length - 1];
+    lastPaperWorldPos.set(
+      wallGroup.position.x + lastEntry.targetX,
+      wallGroup.position.y + lastEntry.targetY,
+      wallGroup.position.z + lastEntry.targetZ
+    );
+
+    // Move camera smoothly to frame the entire wall grid
+    const overview = getWallOverviewPose(totalW, totalH);
+    camGoalPos.copy(overview.pos);
+    camGoalTarget.copy(overview.target);
+
+    // Pace slapping so total duration is brisk & exhilarating (1.2s ~ 3.2s)
+    const targetDuration = Math.min(3.2, Math.max(0.9, 0.7 + total * 0.045));
+    slapInterval = total > 1 ? targetDuration / total : 0.35;
+    nextSlapIdx = 0;
+    finaleTimer = 0.25; // Brief pause as camera swings to wall
+
+    if (!isZero) {
+      elFinaleCounter.textContent = `0 / ${gluedCount} 枚`;
+      elFinaleCounter.classList.add('show');
+    }
+  }
+
+  function startZoomToLastPaper() {
+    gameState = STATE.ZOOM_LAST;
+    finaleTimer = 0;
+    elFinaleCounter.classList.remove('show');
+
+    // Zoom camera right into the last numbered paper, shifted slightly up into optical center above the bottom UI
+    const fovRad = THREE.MathUtils.degToRad(camera.fov);
+    const aspect = window.innerWidth / window.innerHeight;
+    const desiredFill = aspect < 0.85 ? 2.38 : 2.15;
+    const zoomDist = Math.max(0.78, (lastPaperSize * desiredFill) / (2 * Math.tan(fovRad / 2)));
+    const verticalLiftOffset = lastPaperSize * (aspect < 0.85 ? 0.24 : 0.18);
+
+    camGoalPos.set(lastPaperWorldPos.x, lastPaperWorldPos.y - verticalLiftOffset, lastPaperWorldPos.z + zoomDist);
+    camGoalTarget.set(lastPaperWorldPos.x, lastPaperWorldPos.y - verticalLiftOffset, lastPaperWorldPos.z);
+
+    sfx.playFinaleFanfare();
+    spawnParticles(
+      new THREE.Vector3(lastPaperWorldPos.x, lastPaperWorldPos.y, lastPaperWorldPos.z + 0.2),
+      0xFFD829,
+      18,
+      0.85
+    );
+  }
+
+  function formatCenterPct(centerPct) {
+    return (Math.floor(centerPct * 10) / 10).toFixed(1);
+  }
+
+  function getRankInfo(count, centerPct, noteCount = totalSpawnedNotes) {
+    const denom = Math.max(noteCount, count, 1);
+    const hitPct = (count / denom) * 100;
+
+    if (hitPct >= 98 && centerPct >= 93) return { rank: 'SSS', title: 'ノリノリ神' };
+    if (hitPct >= 94 && centerPct >= 84) return { rank: 'SS', title: '黄金のスタンプ' };
+
+    // Keep the existing whole-percent evaluation for S and lower ranks.
+    centerPct = Math.round(centerPct);
+    const score = hitPct * 0.60 + centerPct * 0.40;
+    if (hitPct >= 80 && centerPct >= 58 && score >= 72) return { rank: 'S', title: 'スタンプ達人' };
+    if (hitPct >= 68 && centerPct >= 46 && score >= 60) return { rank: 'A', title: 'リズム名人' };
+    if (hitPct >= 52 && score >= 46) return { rank: 'B', title: 'ペタペタ職人' };
+    if (hitPct >= 36 && score >= 32) return { rank: 'C', title: 'ノリ見習い' };
+    if (count >= 6 && score >= 18) return { rank: 'D', title: 'あわてんぼう' };
+    return { rank: 'E', title: '紙スルー' };
+  }
+
+  function showResultScreen() {
+    gameState = STATE.RESULT;
+
+    const isNewBest = gluedCount > bestScore;
+    if (isNewBest) {
+      bestScore = gluedCount;
+      try {
+        localStorage.setItem(STORAGE_KEY, String(bestScore));
+      } catch (e) {}
+      updateBestDisplay();
+    }
+
+    const avgCenter = getAvgCenterPct();
+    const { rank, title } = getRankInfo(gluedCount, avgCenter);
+    elRankBadge.textContent = rank;
+    elRankBadge.classList.toggle('rank-wide', rank.length >= 2);
+    elRankBadge.classList.toggle('rank-sss', rank === 'SSS');
+    elRankTitle.textContent = title;
+    elNewBest.classList.toggle('show', isNewBest && gluedCount > 0);
+    elResultSong.textContent = `♪ ${currentSong.name} (BPM ${currentSong.bpm})`;
+    elStatTotal.textContent = `${gluedCount}枚`;
+    elStatPerfect.textContent = `${formatCenterPct(avgCenter)}%`;
+    elStatCombo.textContent = String(maxCombo);
+
+    elResultScreen.classList.remove('hidden');
+  }
+
+  // =========================================================================
+  // 12. X SHARE (Lightweight 720x720 JPEG ~60-90KB + Clipboard Copy + OS Share)
+  // =========================================================================
+  function copyTextToClipboard(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+    } else {
+      fallbackCopy(text);
+    }
+  }
+
+  function fallbackCopy(text) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    } catch (e) {}
+  }
+
+  function drawRoundRect(g, x, y, w, h, r) {
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.lineTo(x + w - r, y);
+    g.quadraticCurveTo(x + w, y, x + w, y + r);
+    g.lineTo(x + w, y + h - r);
+    g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    g.lineTo(x + r, y + h);
+    g.quadraticCurveTo(x, y + h, x, y + h - r);
+    g.lineTo(x, y + r);
+    g.quadraticCurveTo(x, y, x + r, y);
+    g.closePath();
+  }
+
+  // Dedicated 3D studio scene for X Share Card using the ACTUAL 3D Stamp Glue model + 3D Numbered Paper!
+  let shareScene = null;
+  let shareCamera = null;
+  let shareHeroPaperMat = null;
+
+  function ensureShareScene() {
+    if (shareScene) return;
+    shareScene = new THREE.Scene();
+    shareScene.background = new THREE.Color(0xB4BCC8);
+
+    shareCamera = new THREE.PerspectiveCamera(34, 1, 0.1, 40);
+    shareCamera.position.set(0, 1.15, 5.5);
+    shareCamera.lookAt(0, 0.35, 0);
+
+    // Balanced soft studio lighting (no harsh projected shadows)
+    shareScene.add(new THREE.HemisphereLight(0xFFFFFF, 0x8E99AA, 0.58));
+    const key = new THREE.DirectionalLight(0xFFFDFB, 0.60);
+    key.position.set(3.2, 6.2, 5.2);
+    shareScene.add(key);
+    const rim = new THREE.DirectionalLight(0xCBD5E1, 0.22);
+    rim.position.set(-4, 3, -2);
+    shareScene.add(rim);
+
+    // Chic matte studio gray wall & slightly darker tabletop
+    const wall = new THREE.Mesh(
+      new THREE.PlaneGeometry(14, 10),
+      new THREE.MeshStandardMaterial({ color: 0xB8C0CC, roughness: 0.92 })
+    );
+    wall.position.set(0, 2.2, -1.1);
+    shareScene.add(wall);
+
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(14, 8),
+      new THREE.MeshStandardMaterial({ color: 0xA0A9B8, roughness: 0.86 })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.set(0, -0.08, 1.2);
+    shareScene.add(floor);
+
+    // Whisper-soft contact AO right behind the copy paper edge (barely visible, natural grounding)
+    const paperContactAO = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.76, 2.08),
+      new THREE.MeshBasicMaterial({ color: 0x0F172A, transparent: true, opacity: 0.055, depthWrite: false })
+    );
+    paperContactAO.position.set(-0.62, 0.80, -1.085);
+    paperContactAO.rotation.z = 0.025;
+    shareScene.add(paperContactAO);
+
+    // Hero 3D numbered copy paper balanced cleanly on the left-center of the composition
+    shareHeroPaperMat = new THREE.MeshStandardMaterial({
+      map: getNumberedPaperTexture(1, true),
+      roughness: 0.90
+    });
+    const heroPaper = new THREE.Mesh(new THREE.PlaneGeometry(1.72, 2.04), shareHeroPaperMat);
+    heroPaper.position.set(-0.62, 0.80, -1.07);
+    heroPaper.rotation.z = 0.025;
+    shareScene.add(heroPaper);
+
+    // Whisper-soft contact AO directly underneath the 3D stamp's circular base (no harsh side shadow!)
+    const stampContactAO = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.25, 1.25),
+      new THREE.MeshBasicMaterial({
+        map: contactShadowTexture,
+        transparent: true,
+        opacity: 0.65,
+        depthWrite: false
+      })
+    );
+    stampContactAO.rotation.x = -Math.PI / 2;
+    stampContactAO.position.set(0.56, -0.072, 0.35);
+    shareScene.add(stampContactAO);
+
+    // Actual 3D Stamp Glue model balanced cleanly inward so paper + stamp are centered as a pair!
+    const stamp3D = createStampGlueModel();
+    stamp3D.position.set(0.56, -0.07, 0.35);
+    stamp3D.rotation.y = -0.26;
+    stamp3D.rotation.z = -0.02;
+    stamp3D.scale.setScalar(0.80);
+    shareScene.add(stamp3D);
+  }
+
+  function buildShareCardBlob() {
+    return new Promise((resolve) => {
+      const W = 720;
+      const H = 720;
+      const c = document.createElement('canvas');
+      c.width = W;
+      c.height = H;
+      const g = c.getContext('2d');
+
+      ensureShareScene();
+      shareHeroPaperMat.map = getNumberedPaperTexture(gluedCount, gluedCount > 0);
+      shareHeroPaperMat.needsUpdate = true;
+
+      // Render real 3D studio scene synchronously without affecting CSS size (zero flicker)
+      const prevSize = new THREE.Vector2();
+      renderer.getSize(prevSize);
+      const prevPR = renderer.getPixelRatio();
+      renderer.setPixelRatio(1);
+      renderer.setSize(W, H, false);
+      renderer.render(shareScene, shareCamera);
+      g.drawImage(renderer.domElement, 0, 0, W, H);
+      // Restore live game canvas immediately
+      renderer.setPixelRatio(prevPR);
+      renderer.setSize(prevSize.x, prevSize.y, false);
+      renderer.render(scene, camera);
+
+      const avgCenter = getAvgCenterPct();
+      const { rank, title } = getRankInfo(gluedCount, avgCenter);
+
+      // Subtle dark top scrim for crisp header contrast without washing out the studio gray
+      const topGrad = g.createLinearGradient(0, 0, 0, 130);
+      topGrad.addColorStop(0, 'rgba(15, 23, 42, 0.22)');
+      topGrad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+      g.fillStyle = topGrad;
+      g.fillRect(0, 0, W, 130);
+
+      // 1) Top Editorial Header: Uniformly-spaced Logo (left) + Rank Pill (kept clear of X's top-right X button)
+      const padX = 40;
+      const headerY = 64;
+      g.save();
+      g.font = '900 40px "M PLUS Rounded 1c", sans-serif';
+      g.textBaseline = 'middle';
+      g.textAlign = 'center';
+      g.lineWidth = 9;
+      g.lineJoin = 'round';
+      g.strokeStyle = '#2B1A12';
+      g.shadowColor = 'rgba(35, 24, 21, 0.22)';
+      g.shadowBlur = 4;
+      g.shadowOffsetY = 2;
+
+      const logoChars = ['ノ', 'リ', 'ノ', 'リ', 'ポ', 'ン', 'ポ', 'ン'];
+      const charStep = 39;
+      const firstCharCx = padX + 20;
+      logoChars.forEach((ch, idx) => {
+        const cx = firstCharCx + idx * charStep;
+        g.strokeText(ch, cx, headerY);
+        g.fillStyle = idx < 4 ? '#FFD829' : '#FFFFFF';
+        g.fillText(ch, cx, headerY);
+      });
+      g.restore();
+
+      // Stylish rank pill tucked neatly clear of the top-right corner
+      g.save();
+      const rankLabel = `RANK ${rank}  ${title}`;
+      g.font = '900 20px "M PLUS Rounded 1c", sans-serif';
+      const pillTextW = g.measureText(rankLabel).width;
+      const pillW = Math.min(264, pillTextW + 32);
+      const pillH = 42;
+      const pillX = W - 74 - pillW;
+      const pillY = headerY - pillH / 2;
+      drawRoundRect(g, pillX, pillY, pillW, pillH, 21);
+      g.fillStyle = '#23272F';
+      g.fill();
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillStyle = '#FFD829';
+      g.fillText(rankLabel, pillX + pillW / 2, headerY + 1, pillW - 20);
+      g.restore();
+
+      // 2) Bottom Stylish Dark Glass Stats Bar (strictly bounded, zero overflow, raised cleanly above X buttons)
+      const cardX = 44;
+      const cardY = 530;
+      const cardW = W - 88;
+      const cardH = 132;
+      g.save();
+      drawRoundRect(g, cardX, cardY, cardW, cardH, 22);
+      g.fillStyle = 'rgba(28, 32, 40, 0.90)';
+      g.fill();
+
+      // 3-column symmetric metrics row inside the bar
+      const colW = cardW / 3;
+      const metrics = [
+        { label: 'ノリ付け', value: `${gluedCount}枚`, color: '#FFD829' },
+        { label: '中心精度', value: `${formatCenterPct(avgCenter)}%`, color: '#FFFFFF' },
+        { label: 'MAX COMBO', value: String(maxCombo), color: '#FFFFFF' }
+      ];
+      metrics.forEach((m, idx) => {
+        const cx = cardX + colW * idx + colW / 2;
+        if (idx > 0) {
+          g.fillStyle = 'rgba(255, 255, 255, 0.16)';
+          g.fillRect(cardX + colW * idx, cardY + 18, 1, 56);
+        }
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.font = '800 16px "M PLUS Rounded 1c", sans-serif';
+        g.fillStyle = 'rgba(255, 255, 255, 0.68)';
+        g.fillText(m.label, cx, cardY + 28, colW - 16);
+
+        g.font = '900 34px "M PLUS Rounded 1c", sans-serif';
+        g.fillStyle = m.color;
+        g.fillText(m.value, cx, cardY + 62, colW - 16);
+      });
+
+      // Subtle divider & compact song footer safely centered inside card
+      g.fillStyle = 'rgba(255, 255, 255, 0.12)';
+      g.fillRect(cardX + 24, cardY + 90, cardW - 48, 1);
+
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.font = '800 18px "M PLUS Rounded 1c", sans-serif';
+      g.fillStyle = 'rgba(241, 245, 249, 0.88)';
+      g.fillText(
+        `♪ ${currentSong.name} (BPM ${currentSong.bpm})   #ノリノリポンポン`,
+        W / 2,
+        cardY + 112,
+        cardW - 40
+      );
+      g.restore();
+
+      c.toBlob((blob) => resolve(blob), 'image/jpeg', 0.85);
+    });
+  }
+
+  async function handleShareX() {
+    const avgCenter = getAvgCenterPct();
+    const { rank, title } = getRankInfo(gluedCount, avgCenter);
+    const shareText = `【ノリノリポンポン】30秒で ${gluedCount}枚（中心精度 ${formatCenterPct(avgCenter)}%）！\nRANK ${rank}「${title}」 / MAX COMBO ${maxCombo}\n♪ ${currentSong.name} (BPM ${currentSong.bpm})\nhttps://uimemocho.github.io/apps/norinori-ponpon/\n#ノリノリポンポン #ゲーム開発 #個人開発 #gamedev`;
+
+    // Always auto-copy post text to clipboard (handles iOS X clearing text on image share)
+    copyTextToClipboard(shareText);
+
+    const blob = await buildShareCardBlob();
+    if (!blob) {
+      window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}`, '_blank', 'noopener');
+      return;
+    }
+
+    const file = new File([blob], 'norinori_ponpon_result.jpg', { type: 'image/jpeg' });
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+      showToast('投稿テキストをコピーしました！');
+      try {
+        await navigator.share({
+          files: [file],
+          text: shareText
+        });
+      } catch (err) {
+        // User cancelled share sheet
+      }
+    } else {
+      // Desktop fallback: download lightweight JPEG + open X intent
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'norinori_ponpon_result.jpg';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+
+      showToast('画像を保存＆テキストをコピーしました！');
+      window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}`, '_blank', 'noopener');
+    }
+  }
+
+  elBtnShareX.addEventListener('click', handleShareX);
+
+  // =========================================================================
+  // 13. MAIN ANIMATION LOOP (Substepped spring physics, smooth 60fps)
+  // =========================================================================
+  let prevFrameTime = performance.now();
+
+  function animate(nowMs) {
+    requestAnimationFrame(animate);
+    const rawDt = (nowMs - prevFrameTime) / 1000;
+    prevFrameTime = nowMs;
+    const dt = Math.min(rawDt, 0.05);
+
+    const audioNow = sfx.now();
+
+    // --- 1. Gameplay Rhythm & Timer ---
+    if (gameState === STATE.PLAYING) {
+      scheduleSongSteps();
+
+      const elapsed = Math.max(0, audioNow - songStartTime);
+      timeRemaining = Math.max(0, GAME_DURATION - elapsed);
+      elHudTimer.textContent = timeRemaining.toFixed(1);
+      if (timeRemaining <= 5.0) {
+        elHudTimer.classList.add('urgent');
+      }
+
+      // Check missed notes
+      for (let i = 0; i < activeNotes.length; i++) {
+        const n = activeNotes[i];
+        if (!n.hit && !n.missed && audioNow - n.time > 0.245) {
+          n.missed = true;
+          combo = 0;
+          updateComboUI();
+          showJudge('MISS', 'judge-miss');
+        }
+      }
+      // Prune notes only after their paper has scrolled cleanly off the right edge
+      const flowSpeed = getPaperFlowSpeed();
+      const offscreenSec = 10.5 / flowSpeed;
+      if (activeNotes.length > 36) {
+        activeNotes = activeNotes.filter((n) => (audioNow - n.time) < offscreenSec);
+      }
+
+      // Position left-to-right flowing blank papers synced to BPM (always with clean rhythmic gaps!)
+      let fpIdx = 0;
+      for (let i = 0; i < activeNotes.length && fpIdx < flowPaperPool.length; i++) {
+        const n = activeNotes[i];
+        const x = (audioNow - n.time) * flowSpeed;
+        if (x < -11.5 || x > 11.5) continue;
+
+        const fp = flowPaperPool[fpIdx++];
+        fp.group.visible = true;
+        fp.group.position.x = x;
+        // Keep paper flat below targetRing (y=0.026) so the target circle is NEVER hidden; pop the glue spot subtly!
+        if (n.hit) {
+          const sinceHit = Math.max(0, audioNow - n.hitTime);
+          const gPop = sinceHit < 0.14 ? 1 + Math.sin((sinceHit / 0.14) * Math.PI) * 0.16 : 1;
+          fp.glue.visible = true;
+          fp.glue.position.x = n.glueOffsetX;
+          fp.glue.scale.set(gPop, gPop, 1);
+        } else {
+          fp.glue.visible = false;
+          fp.glue.scale.set(1, 1, 1);
+        }
+        fp.group.position.y = 0.008 + (fpIdx % 4) * 0.001;
+        fp.group.rotation.z = 0;
+      }
+      for (let i = fpIdx; i < flowPaperPool.length; i++) {
+        flowPaperPool[i].group.visible = false;
+      }
+
+      // Rhythmic bobbing of the stamp
+      stampBouncePhase = ((audioNow - songStartTime) / beatDuration) * Math.PI * 2;
+
+      if (timeRemaining <= 0) {
+        triggerTimeUp();
+      }
+    } else if (gameState === STATE.TITLE || gameState === STATE.COUNTDOWN) {
+      stampBouncePhase += dt * 4.5;
+      // Title screen demo: blank papers glide left-to-right and the stamp actually stamps each one at x=0!
+      if (gameState === STATE.TITLE) {
+        const demoBpm = 96;
+        const demoBeatSec = 60 / demoBpm;
+        const spacing = 2.45;
+        const demoSpeed = spacing / demoBeatSec;
+        const tSec = nowMs / 1000;
+        const beatIndex = Math.floor(tSec / demoBeatSec);
+
+        // Trigger real stamp slam right when a paper crosses x=0
+        if (beatIndex !== lastTitleDemoStep) {
+          lastTitleDemoStep = beatIndex;
+          stampY = 0.03;
+          stampVelY = 5.6;
+          stampScaleX = 1.24;
+          stampScaleY = 0.74;
+          stampTiltZ = (beatIndex % 2 === 0 ? 1 : -1) * 0.08;
+          targetPulse = 0.9;
+          spawnParticles(new THREE.Vector3(0, 0.14, 0), 0xFFD829, 7, 0.78);
+        }
+
+        const phase = (tSec % demoBeatSec) / demoBeatSec; // 0..1 between beats
+        const poolCount = 7;
+        for (let i = 0; i < poolCount; i++) {
+          const fp = flowPaperPool[i];
+          const offsetBeats = i - 3 + phase; // i=3 crosses x=0 at phase=0!
+          const x = offsetBeats * spacing;
+          fp.group.visible = true;
+          fp.group.position.set(x, 0.008 + (i % 3) * 0.001, 0);
+          fp.group.rotation.z = 0;
+          fp.glue.visible = x >= -0.05;
+          fp.glue.position.x = 0;
+        }
+        for (let i = poolCount; i < flowPaperPool.length; i++) {
+          flowPaperPool[i].group.visible = false;
+        }
+      }
+    }
+
+    // --- 2. Stamp Spring Physics (substepped for stability) ---
+    const substeps = 2;
+    const subDt = dt / substeps;
+    const restY = 1.25 + Math.abs(Math.sin(stampBouncePhase * 0.5)) * 0.26;
+    for (let s = 0; s < substeps; s++) {
+      const forceY = (restY - stampY) * 140 - stampVelY * 18;
+      stampVelY += forceY * subDt;
+      stampY += stampVelY * subDt;
+      if (stampY < 0.025) {
+        stampY = 0.025;
+        stampVelY = Math.max(0, stampVelY);
+      }
+    }
+    stampScaleX += (1 - stampScaleX) * Math.min(1, dt * 16);
+    stampScaleY += (1 - stampScaleY) * Math.min(1, dt * 16);
+    stampTiltZ += (0 - stampTiltZ) * Math.min(1, dt * 14);
+
+    stampRoot.position.y = stampY;
+    stampBody.scale.set(stampScaleX, stampScaleY, stampScaleX);
+    stampBody.rotation.z = stampTiltZ;
+    const heightFactor = THREE.MathUtils.clamp(1 - (stampY - 0.03) / 1.9, 0.25, 1.0);
+    deskStampContactAO.material.opacity = 0.55 * heightFactor;
+    const aoScale = 0.92 + (1 - heightFactor) * 0.28;
+    deskStampContactAO.scale.set(aoScale, aoScale, 1);
+
+    // 3-stage Target Ring feedback:
+    // 1) Off paper -> Gray | 2) On paper -> Orange | 3) Paper center -> Bright Glowing Gold!
+    let minPaperDist = Infinity;
+    for (let i = 0; i < flowPaperPool.length; i++) {
+      const fp = flowPaperPool[i];
+      if (!fp.group.visible) continue;
+      const d = Math.abs(fp.group.position.x);
+      if (d < minPaperDist) minPaperDist = d;
+    }
+
+    let baseScale = 1.0;
+    let baseOpacity = 0.42;
+    let glowOpacity = 0;
+
+    if (minPaperDist <= 0.24) {
+      // Paper center: crisp glowing red-orange!
+      targetRingMat.color.setHex(0xFF3D00);
+      baseScale = 1.05;
+      baseOpacity = 0.96;
+      glowOpacity = 0.45;
+    } else if (minPaperDist <= FLOW_PAPER_SIZE * 0.52) {
+      // On paper: warm orange
+      targetRingMat.color.setHex(0xF97316);
+      baseScale = 1.02;
+      baseOpacity = 0.78;
+      glowOpacity = 0;
+    } else {
+      // Off paper: subtle gray
+      targetRingMat.color.setHex(0x64748B);
+      baseScale = 1.0;
+      baseOpacity = 0.42;
+      glowOpacity = 0;
+    }
+
+    if (targetPulse > 0) {
+      targetPulse = Math.max(0, targetPulse - dt * 5.5);
+    }
+    const ts = baseScale + targetPulse * 0.22;
+    targetRing.scale.set(ts, ts, 1);
+    targetRingMat.opacity = Math.min(1.0, baseOpacity + targetPulse * 0.2);
+
+    const gs = ts * 1.04;
+    targetGlow.scale.set(gs, gs, 1);
+    targetGlowMat.opacity = Math.min(0.65, Math.max(glowOpacity, targetPulse * 0.35));
+
+    // --- 4. Particles ---
+    for (let i = 0; i < particlePool.length; i++) {
+      const p = particlePool[i];
+      if (!p.active) continue;
+      p.t += dt;
+      if (p.t >= p.life) {
+        p.active = false;
+        p.mesh.visible = false;
+        continue;
+      }
+      p.mesh.position.x += p.vx * dt;
+      p.mesh.position.y += p.vy * dt;
+      p.mesh.position.z += p.vz * dt;
+      p.vy -= 6.5 * dt;
+      const ratio = 1 - p.t / p.life;
+      p.mesh.material.opacity = ratio;
+      p.mesh.scale.setScalar(ratio * 1.1);
+    }
+
+    // --- 5. TIME UP → WALL SLAP → ZOOM LAST → RESULT ---
+    if (gameState === STATE.TIMEUP_PAUSE) {
+      finaleTimer += dt;
+      if (finaleTimer >= 0.72) {
+        prepareWallFinale();
+      }
+    } else if (gameState === STATE.WALL_SLAP) {
+      finaleTimer -= dt;
+      while (finaleTimer <= 0 && nextSlapIdx < wallPaperEntries.length) {
+        const entry = wallPaperEntries[nextSlapIdx];
+        entry.started = true;
+        entry.animT = 0;
+        entry.mesh.visible = true;
+        sfx.playWallSlap(nextSlapIdx, wallPaperEntries.length);
+
+        if (gluedCount > 0) {
+          elFinaleCounter.textContent = `${nextSlapIdx + 1} / ${gluedCount} 枚`;
+        }
+        nextSlapIdx++;
+        // Slight exhilarating acceleration as it approaches the end!
+        const accel = Math.max(0.48, 1 - (nextSlapIdx / Math.max(1, wallPaperEntries.length)) * 0.45);
+        finaleTimer += slapInterval * accel;
+      }
+
+      // Animate slapping papers onto wall
+      let allLanded = nextSlapIdx >= wallPaperEntries.length;
+      for (let i = 0; i < wallPaperEntries.length; i++) {
+        const e = wallPaperEntries[i];
+        if (!e.started) continue;
+        if (e.animT < 1) {
+          e.animT = Math.min(1, e.animT + dt * 7.5);
+          const ease = 1 - Math.pow(1 - e.animT, 3);
+          e.mesh.position.z = e.targetZ + (1 - ease) * 2.2;
+          e.mesh.rotation.z = e.targetRotZ + (1 - ease) * 0.35;
+          // Impact pop when landing
+          const pop = e.animT > 0.85 ? 1 + Math.sin(((e.animT - 0.85) / 0.15) * Math.PI) * 0.08 : 1;
+          e.mesh.scale.set(lastPaperSize * pop, lastPaperSize * pop, 1);
+          if (e.animT < 1) allLanded = false;
+        } else {
+          e.mesh.position.z = e.targetZ;
+          e.mesh.rotation.z = e.targetRotZ;
+          e.mesh.scale.set(lastPaperSize, lastPaperSize, 1);
+        }
+      }
+
+      if (allLanded) {
+        finaleTimer -= dt;
+        if (finaleTimer <= -0.38) {
+          startZoomToLastPaper();
+        }
+      }
+    } else if (gameState === STATE.ZOOM_LAST) {
+      finaleTimer += dt;
+      if (finaleTimer >= 0.72) {
+        showResultScreen();
+      }
+    }
+
+    // --- 6. Smooth Camera Tracking & Shake ---
+    const camLerp = gameState === STATE.ZOOM_LAST ? 6.5 : 5.2;
+    camPos.lerp(camGoalPos, Math.min(1, dt * camLerp));
+    camTarget.lerp(camGoalTarget, Math.min(1, dt * camLerp));
+
+    let sx = 0;
+    let sy = 0;
+    if (shakeIntensity > 0.002) {
+      sx = (Math.random() - 0.5) * shakeIntensity;
+      sy = (Math.random() - 0.5) * shakeIntensity;
+      shakeIntensity *= Math.pow(0.02, dt);
+    } else {
+      shakeIntensity = 0;
+    }
+
+    camera.position.set(camPos.x + sx, camPos.y + sy, camPos.z);
+    camera.lookAt(camTarget);
+
+    renderer.render(scene, camera);
+  }
+
+  // =========================================================================
+  // 14. RESIZE HANDLER & BOOT
+  // =========================================================================
+  function handleResize() {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+
+    if (gameState === STATE.TITLE || gameState === STATE.COUNTDOWN || gameState === STATE.PLAYING) {
+      const pose = getDeskCameraPose();
+      camGoalPos.copy(pose.pos);
+      camGoalTarget.copy(pose.target);
+    }
+  }
+  window.addEventListener('resize', handleResize);
+
+  window.onload = () => {
+    handleResize();
+    snapCameraToDesk();
+    prevFrameTime = performance.now();
+    requestAnimationFrame(animate);
+  };
+})();
+</script>
+</body>
+</html>
