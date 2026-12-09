@@ -1975,7 +1975,7 @@
   }
 
   function getAvgCenterPct() {
-    return gluedCount > 0 ? Math.round((centerAccuracySum / gluedCount) * 100) : 0;
+    return gluedCount > 0 ? (centerAccuracySum / gluedCount) * 100 : 0;
   }
 
   function startNewGame() {
@@ -2358,14 +2358,20 @@
     );
   }
 
-  function getRankInfo(count, centerPct) {
-    // Evaluate both completion rate (for the chosen song's note count) and center-stamp precision
-    const denom = Math.max(totalSpawnedNotes, count, 1);
-    const hitPct = (count / denom) * 100;
-    const score = hitPct * 0.60 + centerPct * 0.40;
+  function formatCenterPct(centerPct) {
+    return (Math.floor(centerPct * 10) / 10).toFixed(1);
+  }
 
-    if (hitPct >= 94 && centerPct >= 80 && score >= 89) return { rank: 'SSS', title: 'ノリノリ神' };
-    if (hitPct >= 88 && centerPct >= 70 && score >= 82) return { rank: 'SS', title: '黄金のスタンプ' };
+  function getRankInfo(count, centerPct, noteCount = totalSpawnedNotes) {
+    const denom = Math.max(noteCount, count, 1);
+    const hitPct = (count / denom) * 100;
+
+    if (hitPct >= 98 && centerPct >= 93) return { rank: 'SSS', title: 'ノリノリ神' };
+    if (hitPct >= 94 && centerPct >= 84) return { rank: 'SS', title: '黄金のスタンプ' };
+
+    // Keep the existing whole-percent evaluation for S and lower ranks.
+    centerPct = Math.round(centerPct);
+    const score = hitPct * 0.60 + centerPct * 0.40;
     if (hitPct >= 80 && centerPct >= 58 && score >= 72) return { rank: 'S', title: 'スタンプ達人' };
     if (hitPct >= 68 && centerPct >= 46 && score >= 60) return { rank: 'A', title: 'リズム名人' };
     if (hitPct >= 52 && score >= 46) return { rank: 'B', title: 'ペタペタ職人' };
@@ -2395,7 +2401,7 @@
     elNewBest.classList.toggle('show', isNewBest && gluedCount > 0);
     elResultSong.textContent = `♪ ${currentSong.name} (BPM ${currentSong.bpm})`;
     elStatTotal.textContent = `${gluedCount}枚`;
-    elStatPerfect.textContent = `${avgCenter}%`;
+    elStatPerfect.textContent = `${formatCenterPct(avgCenter)}%`;
     elStatCombo.textContent = String(maxCombo);
 
     elResultScreen.classList.remove('hidden');
@@ -2613,7 +2619,7 @@
       const colW = cardW / 3;
       const metrics = [
         { label: 'ノリ付け', value: `${gluedCount}枚`, color: '#FFD829' },
-        { label: '中心精度', value: `${avgCenter}%`, color: '#FFFFFF' },
+        { label: '中心精度', value: `${formatCenterPct(avgCenter)}%`, color: '#FFFFFF' },
         { label: 'MAX COMBO', value: String(maxCombo), color: '#FFFFFF' }
       ];
       metrics.forEach((m, idx) => {
@@ -2656,7 +2662,7 @@
   async function handleShareX() {
     const avgCenter = getAvgCenterPct();
     const { rank, title } = getRankInfo(gluedCount, avgCenter);
-    const shareText = `【ノリノリポンポン】30秒で ${gluedCount}枚（中心精度 ${avgCenter}%）！\nRANK ${rank}「${title}」 / MAX COMBO ${maxCombo}\n♪ ${currentSong.name} (BPM ${currentSong.bpm})\nhttps://uimemocho.github.io/apps/norinori-ponpon/\n#ノリノリポンポン #ゲーム開発 #個人開発 #gamedev`;
+    const shareText = `【ノリノリポンポン】30秒で ${gluedCount}枚（中心精度 ${formatCenterPct(avgCenter)}%）！\nRANK ${rank}「${title}」 / MAX COMBO ${maxCombo}\n♪ ${currentSong.name} (BPM ${currentSong.bpm})\nhttps://uimemocho.github.io/apps/norinori-ponpon/\n#ノリノリポンポン #ゲーム開発 #個人開発 #gamedev`;
 
     // Always auto-copy post text to clipboard (handles iOS X clearing text on image share)
     copyTextToClipboard(shareText);
