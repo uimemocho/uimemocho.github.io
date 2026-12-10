@@ -174,6 +174,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#e9b08f;touch-action:n
 const $=s=>document.querySelector(s);
 // 公開版は false にしてマイクのみ（タッチ吹きモードとモード選択を非表示）
 const SHOW_FALLBACK=false;
+// 公開版は false にしてデバッグメニューを無くす
+const ENABLE_DEBUG=false;
 const DEBUG=/debug/.test(location.search+location.hash);
 const GAME_URL='https://uimemocho.github.io/apps/shabon-tobaso/';
 const TAGS='#しゃぼん玉とばそ #ゲーム開発 #個人開発 #gamedev';
@@ -347,7 +349,10 @@ async function initMic(){
     const src=AC.createMediaStreamSource(s);an=AC.createAnalyser();an.fftSize=1024;an.smoothingTimeConstant=.15;src.connect(an);fd=new Float32Array(an.frequencyBinCount);micReady=true;return true;
   }catch(e){return false;}
 }
-function micE(){an.getFloatFrequencyData(fd);let s=0;for(let i=1;i<14;i++)s+=Math.pow(10,fd[i]/10);for(let i=14;i<48;i++)s+=.35*Math.pow(10,fd[i]/10);return 10*Math.log10(s+1e-14);}
+// 息は低〜中域に持続的なノイズ、手で触った音は短い衝撃音（主に低域）。中域の上昇と持続で見分ける
+let floorHi=-90,calibHi=[],medBuf=[0,0,0,0,0,0,0],medI=0;
+function micE(){an.getFloatFrequencyData(fd);let s=0,h=0;for(let i=1;i<14;i++)s+=Math.pow(10,fd[i]/10);for(let i=14;i<48;i++){const v=Math.pow(10,fd[i]/10);s+=.35*v;h+=v;}for(let i=6;i<14;i++)h+=Math.pow(10,fd[i]/10);
+ return[10*Math.log10(s+1e-14),10*Math.log10(h+1e-14)];}
 let touchOn=false,ty0=0,tyNow=0;
 const padEl=$('#pad');
 padEl.addEventListener('pointerdown',e=>{touchOn=true;ty0=tyNow=e.clientY;try{padEl.setPointerCapture(e.pointerId)}catch(x){}});
@@ -356,7 +361,9 @@ const tEnd=()=>{touchOn=false;};padEl.addEventListener('pointerup',tEnd);padEl.a
 let time=0;
 function readLevel(dt){
   let L=0;
-  if(mode==='mic'&&micReady){const e=micE();if(state==='calib')calib.push(e);L=Math.max(0,Math.min(1,(e-floorE-4)/36*sens));}
+  if(mode==='mic'&&micReady){const [e,eh]=micE();if(state==='calib'){calib.push(e);calibHi.push(eh);}
+    let l=Math.max(0,Math.min(1,(e-floorE-4)/36*sens));const gate=ss(3,9,eh-floorHi);l*=.15+.85*gate;
+    medBuf[medI++%medBuf.length]=l;L=medBuf.slice().sort((a,b)=>a-b)[medBuf.length>>1];}
   else if(touchOn){const dy=Math.max(0,ty0-tyNow);L=Math.min(1,.2+dy/(innerHeight*.3)*.8)*(1+Math.sin(time*23)*.04+Math.sin(time*7.3)*.03);}
   rawL=L;Ls+=(L-Ls)*Math.min(1,dt*(L>Ls?16:6));return Ls;
 }
@@ -736,7 +743,7 @@ function render(){
 }
 
 /* ---------------- game state ---------------- */
-let state='title',st=0;
+let state='title',st=0,readyHold=0;
 const P0=new V3(0,1.45,4);
 let swarm=[],bubbles=[],gb=null,lead=null,round={},blow={},shake=0;
 const camLook=new V3(0,1.4,-10),tmpV=new V3(),fwd=new V3(),camT=new V3();
@@ -775,7 +782,7 @@ function startRound(){
   round={Rlim:.82+Math.random()*.26,wf:.97+Math.random()*.06,q:0,burst:false,fail:false};
   blow={t:0,V:0,R:0,slow:0,jit:0,lev:0,strongT:0,quiet:0,emit:0,count:0};
   setDist(0);lastKills=-1;setKills();duck(.35);
-  if(mode==='mic'&&micReady){calib=[];setState('calib');}else setState('ready');
+  if(mode==='mic'&&micReady){calib=[];calibHi=[];setState('calib');}else setState('ready');
 }
 async function play(){
   initAudio();sTap();
@@ -879,12 +886,12 @@ function update(dt){
     return;
   }
   if(titleBubs.length){titleBubs.forEach(b=>b.pop(8));titleBubs=[];}
-  if(state==='calib'){if(st>1.0){const a=calib.slice().sort((p,q)=>p-q);floorE=a.length?a[Math.floor(a.length*.6)]+2:-80;setState('ready');}return;}
+  if(state==='calib'){if(st>1.0){const a=calib.slice().sort((p,q)=>p-q);floorE=a.length?a[Math.floor(a.length*.6)]+2:-80;const ah=calibHi.slice().sort((p,q)=>p-q);floorHi=ah.length?ah[Math.floor(ah.length*.6)]+1:-90;calibHi=[];setState('ready');}return;}
   if(state==='ready'||state==='blow'||state==='fail'){
     cam.position.set(P0.x+Math.sin(time*.5)*.02,P0.y+Math.sin(time*.8)*.015,P0.z);cam.lookAt(camLook);
     wand.position.lerp(WAND_HOME,Math.min(1,dt*6));wand.rotation.z=Math.sin(time*.7)*.03;
   }
-  if(state==='ready'){filmMat.uniforms.uWob.value=.002;if(L>.08)startBlow();if(st>12&&st<12.1)toast(T.ready);}
+  if(state==='ready'){filmMat.uniforms.uWob.value=.002;readyHold=L>.12?readyHold+dt:Math.max(0,readyHold-dt*3);if(readyHold>.22){readyHold=0;startBlow();}if(st>12&&st<12.1)toast(T.ready);}
   if(state==='blow'){
     blow.t+=dt;
     if(!round.burst){if(L>.62){blow.strongT+=dt;if(blow.strongT>.13)toBurst();}else blow.strongT=Math.max(0,blow.strongT-dt*.5);}
@@ -1002,7 +1009,7 @@ $('#bX').addEventListener('click',e=>{
   if(!IN_FRAME&&cardFile&&navigator.canShare&&navigator.share){try{if(navigator.canShare({files:[cardFile]})){e.preventDefault();navigator.share({files:[cardFile],text:lastRes.text}).catch(()=>{});}}catch(x){}}
 });
 const dbg={extra:''};
-let dbgOn=DEBUG||LS.get('debug',false);
+let dbgOn=ENABLE_DEBUG&&(DEBUG||LS.get('debug',false));if(!ENABLE_DEBUG){const r=$('#rowDbg');if(r)r.remove();}
 // rank preview: q that makes the wave stop in the middle of the matching area
 const DBG_R=[['E',115],['D',BS[1]+150],['C',BS[2]+160],['B',BS[3]+180],['A',BS[4]+180],['S',BS[5]+170],['SS',BS[7]+180],['SSS',ZEND*1.08]];
 const qFor=w=>Math.min(1,Math.pow(w/(ZEND*1.08),2/3));
