@@ -678,8 +678,8 @@ const LEGG=new THREE.BoxGeometry(1,1,1).translate(0,-.5,0);
 function legs(g,o,col,pts,len,th){o.legs=[];const mat=MC['leg'+col]||(MC['leg'+col]=new THREE.MeshLambertMaterial({color:col}));for(const [x,z] of pts){const l=new THREE.Mesh(LEGG,mat);l.position.set(x,len,z);l.scale.set(th,len,th);g.add(l);o.legs.push(l);}}
 Object.assign(B,{
  car(x,z){const type=pick(['sedan','sedan','kei','kei','truck','van']),c=pick(CARC);const geo=cachedGeo('car'+type+c,()=>carParts(type,c));
-  const dirSign=x<0?-1:1;const o=obj(x,z,1.2,'metal',1.2,g=>{vmesh(g,geo);});o.g.rotation.y=x<0?0:Math.PI;o.mv={k:'drive',vz:(x<0?-1:1)*rnd(7,13)};},
- bus(x,z){const c=pick([0x3f8f5a,0xe8b33a,0x2f6fb5,0xd94a3d]);const geo=cachedGeo('bus'+c,()=>busParts(c));const o=obj(x,z,2,'metal',3,g=>{vmesh(g,geo);});o.g.rotation.y=x<0?0:Math.PI;o.mv={k:'drive',vz:(x<0?-1:1)*rnd(6,9)};},
+  const o=obj(x,z,1.2,'metal',1.2,g=>{vmesh(g,geo);});o.g.rotation.y=x<0?0:Math.PI;o.mv={k:'drive',vz:(x<0?-1:1)*rnd(7,13)};roadBounds(o,2.4);},
+ bus(x,z){const c=pick([0x3f8f5a,0xe8b33a,0x2f6fb5,0xd94a3d]);const geo=cachedGeo('bus'+c,()=>busParts(c));const o=obj(x,z,2,'metal',3,g=>{vmesh(g,geo);});o.g.rotation.y=x<0?0:Math.PI;o.mv={k:'drive',vz:(x<0?-1:1)*rnd(6,9)};roadBounds(o,5.5);},
  house(x,z,roofSnow){const w=rnd(5,7),d=rnd(4.5,6),h=rnd(2.6,3.6),rh=rnd(1.5,2.3),wc=pick(WOOD),rc=roofSnow?0xf4f6fb:pick(ROOF),frame=0xf6f2ea;
   obj(x,z,Math.max(w,d)*.5,'wood',2,g=>{const P=[[PB,wc,0,h/2,0,w,h,d],[PB,0x8a8277,0,.2,0,w+.08,.4,d+.08]];
    P.push([PB,0x4a3626,-w*.18,1.0,d/2+.03,.95,2.0,.06],[PB,frame,-w*.18,2.05,d/2+.04,1.15,.12,.08],[PB,0xc9b36a,-w*.18+.32,1.0,d/2+.07,.06,.06,.04]);
@@ -713,9 +713,12 @@ Object.assign(B,{
   const o=obj(x,z,1.2,'wood',.8,g=>{vmesh(g,geo);});o.g.rotation.y=rnd(-.6,.6);o.mv={k:'bob',ph:rnd(0,6)};},
  buoy(x,z){const o=obj(x,z,.5,'metal',.4,g=>{piece(g,G.cyl,M(0xd94a3d),0,-.2,0,.4,1.4,.4);piece(g,G.ball,glowM(0xffe08a),0,1.35,0,.15,.15,.15);});o.mv={k:'bob',ph:rnd(0,6)};}
 });
+// 車は道路のある街エリアの中だけを走る（端でUターン）
+function roadBounds(o,half){const w=W0-o.z;let i=bioAt(w);if(BIO[i].rd<.75)i=(i>0&&BIO[i-1].rd>=.75)?i-1:Math.min(8,i+1);const lo=BS[i]+14+half,hi=BS[i+1]-14-half;const zHi=W0-lo,zLo=W0-hi;o.mv.zLo=zLo;o.mv.zHi=zHi;
+  const g=o.g;g.position.z=Math.min(zHi,Math.max(zLo,g.position.z));o.z=g.position.z;g.position.y=ghJS(o.x,o.z);}
 function animObjs(dt){const wz=wave.pos.z,active=state==='run'&&wave.ag>.2;
  for(const o of objs){const mv=o.mv;if(!mv||o.dead)continue;const g=o.g;
-  if(mv.k==='drive'){g.position.z+=mv.vz*dt;o.z=g.position.z;g.position.y=ghJS(o.x,o.z)+Math.sin(time*9+o.x)*.008;}
+  if(mv.k==='drive'){g.position.z+=mv.vz*dt;if(g.position.z<mv.zLo||g.position.z>mv.zHi){g.position.z=Math.min(mv.zHi,Math.max(mv.zLo,g.position.z));mv.vz=-mv.vz;o.x=-o.x;g.position.x=o.x;g.rotation.y+=Math.PI;o.sd=Math.sign(o.x)||1;}o.z=g.position.z;g.position.y=ghJS(o.x,o.z)+Math.sin(time*9+o.x)*.008;}
   else if(mv.k==='sail'){g.position.z+=mv.vz*dt;o.z=g.position.z;g.position.y=Math.sin(time*1.1+mv.ph)*.28;if(!o.sway){g.rotation.z=Math.sin(time*.9+mv.ph)*.05;g.rotation.x=Math.cos(time*1.2+mv.ph)*.03;}}
   else if(mv.k==='bob'){g.position.y=Math.sin(time*1.6+mv.ph)*.18;if(!o.sway)g.rotation.z=Math.sin(time*1.3+mv.ph)*.08;}
   else if(mv.k==='walk'){mv.t+=dt;const near=active&&o.z<wz+4&&o.z>wz-45;let sp=mv.sp;
