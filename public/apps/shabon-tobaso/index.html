@@ -60,6 +60,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#e9b08f;touch-action:n
 @keyframes cap{0%{opacity:0;transform:scale(1.35)}10%{opacity:1;transform:scale(1)}78%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
 #cap.stay{animation:capin .5s ease-out both}
 @keyframes capin{0%{opacity:0;transform:scale(.9)}100%{opacity:1;transform:none}}
+#tg{width:min(300px,76vw);height:12px;border-radius:999px;background:rgba(40,20,30,.32);box-shadow:inset 0 2px 3px rgba(40,15,20,.45),0 1px 0 rgba(255,255,255,.35);overflow:hidden;display:none}
+#tgF{height:100%;width:100%;border-radius:999px;background:linear-gradient(90deg,#ff8a70,#ffd84a);box-shadow:0 0 10px rgba(255,210,150,.8)}
+#cd.live{transition:none;font-size:clamp(64px,20vw,104px)}
 #cd{position:absolute;left:0;right:0;top:36%;font-size:clamp(96px,30vw,150px);line-height:1;white-space:nowrap;opacity:0}
 #cd.go{animation:cdp .9s cubic-bezier(.2,1.4,.4,1) both}
 #cd.fu{font-size:clamp(64px,20vw,104px);animation:cdf 1.2s ease-out both}
@@ -139,6 +142,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#e9b08f;touch-action:n
     <div id="cap" class="hv sh"></div>
     <div id="pad"><span data-t="pad"></span></div>
     <div id="hBot" class="sh">
+      <div id="tg"><div id="tgF"></div></div>
       <div id="hint"></div>
       <div id="mLab"><span data-t="soft"></span><span data-t="hard"></span></div>
       <div id="meter"><div id="mZ"></div><div id="mF"></div></div>
@@ -749,7 +753,7 @@ function render(){
 }
 
 /* ---------------- game state ---------------- */
-let state='title',st=0,readyHold=0,cdN=-1;
+let state='title',st=0,readyHold=0,cdN=-1,gaugeT=0;const WIN=6;
 function cdShow(t,fu){const e=$('#cd');e.textContent=t;e.className='hv sh';void e.offsetWidth;e.classList.add(fu?'fu':'go');}
 const P0=new V3(0,1.45,4);
 let swarm=[],bubbles=[],gb=null,lead=null,round={},blow={},shake=0;
@@ -766,7 +770,7 @@ const scr={title:$('#sTitle'),hud:$('#sHud'),result:$('#sResult')};
 function show(n){for(const k in scr)scr[k].classList.toggle('on',k===n);$('#top').style.display=(n==='hud')?'none':'flex';}
 let toastT=0;function toast(s){const e=$('#toast');e.textContent=s;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),3200);}
 function cap(s,stay){const e=$('#cap');e.textContent=s.replace(/([。．.]) ?(?=\S)/g,'$1\n');e.className='hv sh';void e.offsetWidth;e.classList.add(stay?'stay':'go');}
-function capOff(){$('#cd').className='hv sh';$('#cap').className='hv sh';}
+function capOff(){$('#cd').className='hv sh';$('#cd').style.opacity='';$('#cd').style.transform='';$('#cap').className='hv sh';}
 let lastDistTxt='';function setDist(m){const f=fmtD(m),s=f.v+'|'+f.u;if(s===lastDistTxt)return;lastDistTxt=s;$('#hDist').innerHTML=esc(f.v)+'<small>'+esc(f.u)+'</small>';}
 let lastKills=-1;function setKills(){if(kills===lastKills)return;lastKills=kills;$('#hWind').textContent=T.kills+' '+kills.toLocaleString(LOC[lang]);}
 function fitTitle(){const e=$('#tTitle');e.style.fontSize='';const max=innerWidth-40;if(e.scrollWidth>max){const fs=parseFloat(getComputedStyle(e).fontSize);e.style.fontSize=(fs*max/e.scrollWidth)+'px';}}
@@ -775,6 +779,7 @@ function setState(s){state=s;st=0;
   $('#quit').style.display=(s==='ready'||s==='count')?'grid':'none';if(s==='count')cdN=-1;
   const runS=s==='run';
   $('#hBot').style.opacity=(s==='ready'||s==='blow')?1:0;
+  $('#tg').style.display=(s==='ready'||s==='blow')?'block':'none';if(s!=='ready'&&s!=='blow'){const e=$('#cd');if(e.classList.contains('live')){e.className='hv sh';e.style.opacity='';e.style.transform='';}}
   $('#mLab').style.visibility=runS?'hidden':'visible';$('#mZ').style.display=runS?'none':'block';
   padEl.style.display=(mode==='touch'&&(s==='ready'||s==='blow'))?'flex':'none';padEl.firstElementChild.style.visibility=runS?'hidden':'visible';
   $('#hTop').classList.toggle('on',runS);
@@ -894,12 +899,15 @@ function update(dt){
   }
   if(titleBubs.length){titleBubs.forEach(b=>b.pop(8));titleBubs=[];}
   if(state==='count'){const n=Math.floor(st);if(n!==cdN&&n<3){cdN=n;cdShow(String(3-n),false);if(AC)bell(mtof([72,72,72][n]),AC.currentTime,.08);}
-    if(st>=3){const a=calib.slice().sort((p,q)=>p-q);floorE=a.length?a[Math.floor(a.length*.6)]+2:-80;const ah=calibHi.slice().sort((p,q)=>p-q);floorHi=ah.length?ah[Math.floor(ah.length*.6)]+1:-90;calibHi=[];cdShow(T.go,true);if(AC){bell(mtof(84),AC.currentTime,.1);bell(mtof(91),AC.currentTime+.06,.07);}setState('ready');}return;}
+    if(st>=3){const a=calib.slice().sort((p,q)=>p-q);floorE=a.length?a[Math.floor(a.length*.6)]+2:-80;const ah=calibHi.slice().sort((p,q)=>p-q);floorHi=ah.length?ah[Math.floor(ah.length*.6)]+1:-90;calibHi=[];cdShow(T.go,false);$('#cd').className='hv sh live';gaugeT=WIN;if(AC){bell(mtof(84),AC.currentTime,.1);bell(mtof(91),AC.currentTime+.06,.07);}setState('ready');}return;}
   if(state==='ready'||state==='blow'||state==='fail'){
     cam.position.set(P0.x+Math.sin(time*.5)*.02,P0.y+Math.sin(time*.8)*.015,P0.z);cam.lookAt(camLook);
     wand.position.lerp(WAND_HOME,Math.min(1,dt*6));wand.rotation.z=Math.sin(time*.7)*.03;
   }
-  if(state==='ready'){filmMat.uniforms.uWob.value=.002;readyHold=L>.12?readyHold+dt:Math.max(0,readyHold-dt*3);if(readyHold>.22){readyHold=0;startBlow();}if(st>12&&st<12.1)toast(T.ready);}
+  if(state==='ready'||state==='blow'){gaugeT=Math.max(0,gaugeT-dt);const g=gaugeT/WIN;$('#tgF').style.width=(g*100).toFixed(1)+'%';
+    const e=$('#cd');if(e.classList.contains('live')){const pop=Math.min(1,(WIN-gaugeT)/.18);e.style.opacity=(g*Math.min(1,pop*1.5)).toFixed(3);e.style.transform='scale('+((.35+.65*g)*(1+.35*(1-pop))).toFixed(3)+')';}}
+  if(state==='ready'){filmMat.uniforms.uWob.value=.002;readyHold=L>.12?readyHold+dt:Math.max(0,readyHold-dt*3);if(readyHold>.22){readyHold=0;startBlow();}
+    if(gaugeT<=0){showResult({D:0,kills:0,rk:0});return;}}
   if(state==='blow'){
     blow.t+=dt;
     if(!round.burst){if(L>.62){blow.strongT+=dt;if(blow.strongT>.13)toBurst();}else blow.strongT=Math.max(0,blow.strongT-dt*.5);}
@@ -914,7 +922,7 @@ function update(dt){
     if(round.burst){blow.emit+=Math.max(0,L-.35)*55*dt;while(blow.emit>1){blow.emit--;if(blow.count<48)spawnSmall(L);}filmMat.uniforms.uWob.value=.01+L*.03;}
     for(const b of bubbles)updateBubblePhys(b,dt);
     if(L<.05){blow.quiet+=dt;if(blow.quiet>.32)endBlow();}else blow.quiet=0;
-    if(blow.t>7.5&&state==='blow')endBlow();
+    if(gaugeT<=0&&state==='blow')endBlow();
     return;
   }
   if(state==='fail'){if(st>2)showResult({D:Math.max(.05,blow.R*.4),kills:0,fail:true,rk:0});return;}
