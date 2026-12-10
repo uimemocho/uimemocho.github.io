@@ -80,7 +80,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#e9b08f;touch-action:n
 #pad span{font-size:14px;background:rgba(255,250,242,.2);padding:8px 16px;border-radius:999px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 /* result */
 #sResult{justify-content:center;gap:0;background:radial-gradient(120% 80% at 50% 42%,rgba(45,22,38,.22),rgba(45,22,38,.5))}
-#rRank{font-size:clamp(96px,30vw,150px);line-height:1;margin:0}
+#rRank{font-size:clamp(96px,30vw,150px);line-height:1.05;margin:0;padding:0 .06em;background:linear-gradient(170deg,#ffffff 0%,#fff6ec 38%,#ffd9c6 72%,#f7b8a6 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+#rRank.gold{background-image:linear-gradient(170deg,#fffbe2 0%,#ffe98a 35%,#ffd04a 65%,#e9a23a 100%)}
 #rDist{font-size:clamp(34px,10vw,54px);line-height:1.15;margin-top:10px;white-space:nowrap}
 #rDist small{font-size:.45em;margin-left:6px}
 #rTitle{word-break:auto-phrase;font-size:clamp(20px,6vw,30px);line-height:1.4;margin-top:14px;text-wrap:balance;max-width:92vw}
@@ -941,7 +942,7 @@ let lastRes=null,cardFile=null;
 function showResult(r){
   lastRes=r;finM.uniforms.uFlash.value=0;finM.uniforms.uSpd.value=0;
   const rk=r.fail?0:r.rk,title=r.fail?T.fail:T.rk[rk],f=fmtD(r.D);
-  $('#rRank').textContent=RANKS[rk];$('#rRank').style.color=rk>=7?'var(--gold)':'#fff';
+  $('#rRank').textContent=RANKS[rk];$('#rRank').classList.toggle('gold',rk>=7);
   $('#rDist').innerHTML=esc(f.v)+'<small>'+esc(f.u)+'</small>';$('#rTitle').textContent=title;
   const nb=r.D>best;if(nb){best=r.D;LS.set('best',best);}
   r.ktxt=T.killed.replace('{n}',r.kills.toLocaleString(LOC[lang]));
@@ -963,7 +964,7 @@ async function buildCard(r){
   const fit=(s,w,size,font)=>{let fs=size;x.font=font.replace('#',fs);while(x.measureText(s).width>w&&fs>20){fs-=2;x.font=font.replace('#',fs);}};
   const HV='900 #px "Zen Kaku Gothic New","Hiragino Sans",sans-serif';
   fit(T.title,960,60,HV);x.fillText(T.title,540,115);
-  x.fillStyle=r.rank==='SSS'?'#ffd84a':'#fff';fit(r.rank,960,230,HV);x.fillText(r.rank,540,350);
+  fit(r.rank,960,230,HV);{const gr=x.createLinearGradient(0,170,0,360);if(r.rank==='SSS'){gr.addColorStop(0,'#fffbe2');gr.addColorStop(.35,'#ffe98a');gr.addColorStop(.65,'#ffd04a');gr.addColorStop(1,'#e9a23a');}else{gr.addColorStop(0,'#ffffff');gr.addColorStop(.4,'#fff6ec');gr.addColorStop(.75,'#ffd9c6');gr.addColorStop(1,'#f7b8a6');}x.fillStyle=gr;}x.fillText(r.rank,540,350);x.fillStyle='#fff';
   x.fillStyle='#fff';fit(r.dstr,980,112,HV);x.fillText(r.dstr,540,1060);
   fit(r.ktxt,960,46,'700 #px "Zen Maru Gothic",sans-serif');x.fillText(r.ktxt,540,1130);
   fit(r.title,960,58,HV);x.fillText(r.title,540,1215);
