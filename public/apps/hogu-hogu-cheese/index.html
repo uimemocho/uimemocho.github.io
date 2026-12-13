@@ -131,6 +131,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(70% 55
 .stats b{font-family:'Dela Gothic One';font-weight:400;font-size:21px;line-height:1.3}
 .btns2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .btns2+.btns2{margin-top:12px}
+.snote{margin:8px 0 0;font-size:12px;font-weight:700;color:var(--sub);line-height:1.5}
+.snote+.btns2{margin-top:10px}
 .btns2 .btn{padding:0 12px;font-size:15px;width:100%}
 </style>
 <section id="result" class="screen hidden">
@@ -149,6 +151,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(70% 55
       <a class="btn x" id="xBtn" href="#" target="_blank" rel="noopener">Xにポスト</a>
       <button class="btn ghost" id="imgBtn">結果画像</button>
     </div>
+    <p id="shareNote" class="snote"></p>
     <div class="btns2">
       <button class="btn ghost" id="toTitle">タイトルへ</button>
       <button class="btn" id="retry">もう一回</button>
@@ -716,7 +719,9 @@ function endGame(){
   pop('タイムアップ','',innerWidth/2,innerHeight*.42,'big');sfx.beep(440);hideGuide();
   setTimeout(showResult,1200);
 }
-let lastShare=null;
+let lastShare=null,shareBlob=null,shareText='';
+const SANDBOX=!/(^|\.)uimemocho\.github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname);
+const MOBILE=/iP(hone|ad|od)|Android/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 function showResult(){
   show('hud',false);show('gauge',false);
   const [,rk,name]=rankOf(score),b=best(),isNew=score>b;if(isNew)store.set('hogu_best',String(score));
@@ -727,7 +732,9 @@ function showResult(){
   $('tBest').textContent=Math.max(b,score).toLocaleString();
   const t=`ほぐほぐチーズで ${score.toLocaleString()} ほぐpt\nランク${rk}「${name}」\nほぐした回数 ${peels}回 / パーフェクト ${perfects}回 / 最大${maxCombo}コンボ\n${GAME_URL}\n${TAGS}`;
   $('xBtn').href='https://twitter.com/intent/tweet?text='+encodeURIComponent(t);
-  lastShare={rk,name};
+  lastShare={rk,name};shareText=t;shareBlob=null;
+  $('shareNote').textContent=SANDBOX?'画像は「結果画像」から長押しで保存して添付してください':(MOBILE?'画像つきで共有シートが開きます。Xを選んで投稿してください':'結果画像を保存してから、Xの投稿画面を開きます');
+  setTimeout(async()=>{try{await document.fonts.ready}catch(e){}try{const u=makeCard();shareBlob=await (await fetch(u)).blob()}catch(e){}},350);
   show('result',true);
   const el=$('rScore'),t0=performance.now();
   const run=n=>{const k=clamp((n-t0)/900);el.textContent=Math.round(score*(1-Math.pow(1-k,3))).toLocaleString();if(k<1)requestAnimationFrame(run)};requestAnimationFrame(run);
@@ -761,6 +768,12 @@ $('toTitle').onclick=()=>{show('result',false);show('title',true);state='title'}
 $('howBtn').onclick=()=>show('how',true);$('howClose').onclick=()=>show('how',false);
 $('imgBtn').onclick=async()=>{try{await document.fonts.ready}catch(e){}const u=makeCard();$('imgOut').src=u;$('imgDl').href=u;show('imgView',true)};
 $('imgClose').onclick=()=>show('imgView',false);
+$('xBtn').addEventListener('click',e=>{
+  if(SANDBOX||!shareBlob)return;
+  const file=new File([shareBlob],'hogu-hogu-cheese.png',{type:'image/png'});
+  if(MOBILE&&navigator.canShare&&navigator.canShare({files:[file]})){e.preventDefault();navigator.share({files:[file],text:shareText}).catch(()=>{});return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(shareBlob);a.download='hogu-hogu-cheese.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+});
 
 /* ---------- ループ ---------- */
 function resize(){
