@@ -161,8 +161,8 @@ html,body{height:100%;background:var(--bg);color:#fff;overflow:hidden;font-famil
 <div id="how" class="L modal" hidden>
   <div class="pn">
     <h2>遊び方</h2>
-    <div class="st"><b>1</b><div><strong>長押しで気を溜める</strong><br>100%を超えると虹色に。200%で一瞬だけ「極」が光る。溜めすぎると暴発する。</div></div>
-    <div class="st"><b>2</b><div><strong>指を離して、スマホを前へ突き出す</strong><br>突きが鋭いほど強い波動に。「極」で離して鋭く突けば、虹色の超波動になる。</div></div>
+    <div class="st"><b>1</b><div><strong>気は自動で溜まる</strong><br>音が高くなるほど溜まっている。200%で一瞬だけ「極」が光り、過ぎると気が揺らぐ。</div></div>
+    <div class="st"><b>2</b><div><strong>スマホを立てて構え、前へ突き出す</strong><br>気ゲージと突きの鋭さで飛距離が決まる。「極」の瞬間に鋭く突けば、虹色の超波動になる。</div></div>
     <div class="st"><b>3</b><div><strong>あとは見届ける</strong><br>波動は自動で突き進み、関門は波動の強さで決着。どこまで遠くへ届くかを競う。</div></div>
     <div class="cl"><button class="btn y" data-close>とじる</button></div>
   </div>
@@ -172,7 +172,7 @@ html,body{height:100%;background:var(--bg);color:#fff;overflow:hidden;font-famil
     <h2>設定</h2>
     <div class="op"><span>サウンド</span><div class="seg" data-k="snd"><button data-v="1">ON</button><button data-v="0">OFF</button></div></div>
     <div class="op" style="border:0"><span>振動</span><div class="seg" data-k="vib"><button data-v="1">ON</button><button data-v="0">OFF</button></div></div>
-    <div class="note" id="sNote">発射はジャイロの突き出しで判定します。ジャイロが使えない環境では、指を離すと発射します。</div>
+    <div class="note" id="sNote">発射はジャイロの突き出しで判定します。スマホを立てて、画面の向いている方向へまっすぐ突き出してください。</div>
     <div class="cl"><button class="btn y" data-close>とじる</button></div>
   </div>
 </div>
@@ -321,7 +321,7 @@ const Z=[
   spawn(z){if(Math.random()<.25)disc('sat',z,0,60,{s:rnd(1,1.6)});else disc('ast',z,0,130,{s:rnd(1.5,7)})}},
  {name:'太陽系',en:'SOLAR SYSTEM',speed:550,ref:225,len:2.7,Rw:4.6,cam:2.2,bg:0x030206,fog:[400,2000],ground:null,gate:{name:'太陽',R:195,mk:gSun},rate:6,
   every:1.1,spawn(z){disc('ast',z,0,160,{s:rnd(3,10)})},timed(z){const p=pick(T.planet);const r=p.userData.r;add('planet',side()*(r+14+rnd(0,16)),rnd(-15,15),z,{tpl:p})}},
- {name:'銀河',en:'MILKY WAY',speed:640,ref:262,len:2.7,Rw:6,cam:2.7,bg:0x05030d,fog:[500,2600],ground:null,gate:{name:'ブラックホール',R:260,mk:gBH},rate:3,
+ {name:'銀河',en:'MILKY WAY',speed:640,ref:262,len:2.7,Rw:6,cam:2.7,bg:0x05030d,fog:[500,2600],ground:null,gate:{name:'ブラックホール',R:280,mk:gBH},rate:3,
   every:.9,spawn(z){disc('nebula',z,90,260,{})},timed(z){add('galaxy',side()*rnd(10,70),rnd(-30,30),z,{rx:rnd(-.8,.8)})}},
 ];
 const D=[1,120,1500,9000,60000,4e5,3.84e8,1.5e11,9.46e20,4.4e26];
@@ -453,8 +453,14 @@ function roarStop(){if(!roar)return;const r=roar;roar=null;r.g.gain.setTargetAtT
 function vib(p){if(cfg.vib==='1'&&navigator.vibrate)try{navigator.vibrate(p)}catch(e){}}
 
 /* ---------- sensors ---------- */
-let gyroOK=false,accPeak=0,thrustAt=0,thrustArmed=false,tiltX=0,lastAccT=0;
-function onMotion(e){const a=e.acceleration;let m=0;if(a&&a.x!=null){m=Math.hypot(a.x,a.y,a.z)}else if(e.accelerationIncludingGravity&&e.accelerationIncludingGravity.x!=null){const g=e.accelerationIncludingGravity;m=Math.abs(Math.hypot(g.x,g.y,g.z)-9.8)*1.2}else return;gyroOK=true;lastAccT=performance.now();if(thrustArmed){if(m>11&&!thrustAt){thrustAt=performance.now();accPeak=m}if(thrustAt)accPeak=Math.max(accPeak,m)}}
+let gyroOK=false,accPeak=0,thrustAt=0,thrustArmed=false,tiltX=0,lastAccT=0,flatNow=false,flatT=0,badT=0;const gLP={x:0,y:0,z:0,ok:false};
+/* thrust detection with anti-cheat:
+   - linear accel must point along the screen normal (device z): a real forward punch, not a spin or a shake sideways
+   - the phone must be held up (not lying flat): gravity may not sit mostly on z
+   - yaw spin (rotation about z, the "spin it on the floor" trick) above 300 deg/s invalidates the sample */
+function onMotion(e){const now=performance.now();const g=e.accelerationIncludingGravity;let a=e.acceleration;if(g&&g.x!=null){if(!gLP.ok){gLP.x=g.x;gLP.y=g.y;gLP.z=g.z;gLP.ok=true}else{gLP.x+=(g.x-gLP.x)*.08;gLP.y+=(g.y-gLP.y)*.08;gLP.z+=(g.z-gLP.z)*.08}flatNow=Math.abs(gLP.z)>8.2;if(flatNow)flatT=now;gyroOK=true;lastAccT=now;if(!a||a.x==null)a={x:g.x-gLP.x,y:g.y-gLP.y,z:g.z-gLP.z}}else if(a&&a.x!=null){gyroOK=true;lastAccT=now}else return;
+ if(!thrustArmed)return;const m=Math.hypot(a.x,a.y,a.z),az=Math.abs(a.z);const rr=e.rotationRate;const spin=rr&&rr.alpha!=null?Math.abs(rr.alpha):0;const wasFlat=now-flatT<600;const valid=!wasFlat&&az>m*.62&&spin<300;if(!valid&&m>12)badT=now;
+ if(!thrustAt){if(m>12&&valid){thrustAt=now;accPeak=az}}else if(valid)accPeak=Math.max(accPeak,az)}
 function onOri(e){if(e.gamma!=null){gyroOK=true;tiltX=clamp(e.gamma/28,-1,1)}}
 async function askSensors(){if(cfg.ctrl==='swipe')return;try{if(window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==='function'){const r=await DeviceMotionEvent.requestPermission();if(r!=='granted')return}if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function'){try{await DeviceOrientationEvent.requestPermission()}catch(e){}}}catch(e){return}addEventListener('devicemotion',onMotion);addEventListener('deviceorientation',onOri)}
 const useGyro=()=>cfg.ctrl!=='swipe'&&gyroOK&&performance.now()-lastAccT<1500;
@@ -477,17 +483,21 @@ function reset(){clearWorld();zi=DEBUG&&dbgZone?dbgZone:0;applyZone(zi,true);pre
 /* ---------- input ---------- */
 const tap=$('#tap');let px=0,py=0,ptHist=[];
 tap.addEventListener('pointerdown',e=>{e.preventDefault();px=e.clientX;py=e.clientY;ptHist=[{x:px,y:py,t:performance.now()}];au();
- if(state==='charge'&&!hold){hold=true;humStart();$('#cHint').textContent=useGyro()?'離して、前へ突き出せ':'離して放て';$('#cHint').classList.remove('p')}
+ if(state==='charge'&&!useGyro()&&chT>.3){fire(DEBUG?.8:.55)}
 });
 tap.addEventListener('pointermove',e=>{const t=performance.now();ptHist.push({x:e.clientX,y:e.clientY,t});while(ptHist.length>2&&t-ptHist[0].t>90)ptHist.shift();});
-const up=e=>{if(state==='charge'&&hold){hold=false;const t=performance.now();const h=ptHist.filter(p=>t-p.t<120);let vy=0;if(h.length>1){const a=h[0],b=h[h.length-1];vy=(a.y-b.y)/Math.max(16,b.t-a.t)}release(vy)}};
-tap.addEventListener('pointerup',up);tap.addEventListener('pointercancel',up);
-addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat){if(state==='charge'&&!hold){hold=true;au();humStart()}}});
-addEventListener('keyup',e=>{if(e.code==='Space'&&state==='charge'&&hold){hold=false;release(1.6)}});
 
-function release(vy){humStop();if(c<.05){c=0;return}kiwami=c>=1.97&&overT<=.42;if(kiwami){$('#kiwami').classList.add('on');setTimeout(()=>$('#kiwami').classList.remove('on'),700);vib([20,20,40])}if(!useGyro()){fire(.8)}else{state='aim';aimT=0;thrustArmed=true;thrustAt=0;accPeak=0;$('#cHint').textContent='前へ突き出せ';$('#cHint').classList.add('p')}}
 
-function fire(t){thrust=t;thrustArmed=false;const ck=c;superW=kiwami&&t>=.6;P=90*ck*ck*(.25+.75*t)*(superW?1.3:kiwami?1.1:1);if(DEBUG&&dbgMax){P=9999;superW=true}state='fly';T0=performance.now();zt=0;Z[zi]._t=0;beamL=0;speed=0;ui('hud');
+addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&state==='charge'&&chT>.3){au();fire(DEBUG?.8:.55)}});
+
+
+/* ki gauge fills by itself (like 居合斬り): 0->100% 1.4s, 100->200% 1.8s, then a short 極 window at 200%,
+   after which the ki wavers (drops to 140% and climbs back) and each following window gets shorter */
+let chT=0,kWin=false,kStep=0,wasWin=false;
+function chargeAt(t){kWin=false;if(t<1.4)return t/1.4;if(t<3.2)return 1+(t-1.4)/1.8;let u=t-3.2;for(let cyc=0;cyc<40;cyc++){const w=Math.max(.22,.42-cyc*.05);if(u<w){kWin=true;return 2}u-=w;if(u<.45)return 2-.6*Math.sin(u/.45*Math.PI*.5);u-=.45;if(u<.95)return 1.4+.6*(1-Math.cos(u/.95*Math.PI))/2;u-=.95}return 1.4}
+
+function fire(t){if(state!=='charge')return;kiwami=kWin;humStop();thrust=t;thrustArmed=false;const ck=c;superW=kiwami&&t>=.7;P=90*ck*ck*(.25+.75*t)*(superW?1.3:kiwami?1.1:1);if(DEBUG&&dbgMax){P=9999;superW=true}state='fly';T0=performance.now();zt=0;Z[zi]._t=0;beamL=0;speed=0;ui('hud');
+ if(kiwami){$('#kiwami').classList.add('on');setTimeout(()=>$('#kiwami').classList.remove('on'),700)}
  shout(superW?pick(SH[4]):pick(SH[P<35?0:P<90?1:P<180?2:3]),superW,false);musChoir=superW;musLvl=2;
  slBurst=1;
  flash(.85,.6);shake=1.4;vib(kiwami?[60,40,120]:[80]);sfxFire(superW);roarStart();for(let k=0;k<3;k++)setTimeout(()=>ring(head,1,10+k*6,.6),k*90);beamOut.visible=beamIn.visible=true;$('#hz').textContent=Z[zi].name;for(let k=0;k<160;k++)spark(head,_t4.set(rnd(-1,1),rnd(-1,1),rnd(-1,1)).normalize().multiplyScalar(rnd(8,30)),waveCol,rnd(.4,1))}
@@ -514,7 +524,7 @@ function makeCard(rk){cardBlob=null;try{const cv=document.createElement('canvas'
 $('#bPost').addEventListener('click',e=>{sfxClick();try{if(cardBlob&&navigator.canShare){const f=new File([cardBlob],'hado.png',{type:'image/png'});if(navigator.canShare({files:[f]})){e.preventDefault();navigator.share({files:[f],text:$('#bPost').dataset.t}).catch(()=>{})}}}catch(err){}});
 
 /* ---------- buttons ---------- */
-function toCharge(){sfxClick();reset();musChoir=false;musLvl=1;musStart();state='charge';ui('charge');$('#cHint').textContent='長押しで気を溜める';$('#cHint').classList.add('p');$('#pct').innerHTML='0<small>%</small>';$('#gf').style.width='0%';$('#gf').classList.remove('ov');wave.visible=true}
+function toCharge(){sfxClick();reset();musChoir=false;musLvl=1;musStart();state='charge';chT=0;c=0;kStep=0;wasWin=false;thrustAt=0;accPeak=0;thrustArmed=false;humStart();ui('charge');$('#cHint').textContent=useGyro()?'スマホを前へ突き出せ':'タップで放て';$('#cHint').classList.add('p');$('#pct').innerHTML='0<small>%</small>';$('#gf').style.width='0%';$('#gf').classList.remove('ov');wave.visible=true}
 $('#bStart').addEventListener('click',async()=>{au();await askSensors();toCharge()});
 $('#bRetry').addEventListener('click',toCharge);
 $('#bTop').addEventListener('click',()=>{sfxClick();reset();state='title';ui('title');showBest()});
@@ -532,11 +542,16 @@ const camPos=new V3(6,6,16),camLook=new V3(0,3,-30),_cl=new V3();
 function frame(now){requestAnimationFrame(frame);let dt=Math.min(.05,(now-last)/1000);last=now;if(hitStop>0){hitStop-=dt;dt*=.06}time+=dt;
  const z=Z[zi];let dz=0;
  /* charge */
- if(state==='charge'||state==='aim'){if(hold){const c0=c;if(c<1)c+=dt/1.15;else c+=dt/1.6;if(c0<1&&c>=1)sfxDing(81);if(c0<1.97&&c>=1.97)sfxDing(93);if(c>=2){c=2;overT+=dt;if(overT>.42){hold=false;humStop();c=.55;kiwami=false;flash(.5,.4);sfxBoom(.5);vib([30,30,30]);$('#cHint').textContent='暴発';fire(.3)}}humSet(c)}
-  if(state==='aim'){aimT+=dt;if(thrustAt&&performance.now()-thrustAt>110){fire(clamp((accPeak-9)/20,.3,1))}else if(aimT>2.6)fire(.3)}
+ if(state==='charge'){chT+=dt;c=chargeAt(chT);humSet(c);
+  const st=Math.floor(c*4+1e-6);if(st>kStep){kStep=st;sfxDing(62+st*3);if(st===4)vib(15)}else if(st<kStep-1)kStep=st;
+  if(kWin&&!wasWin){sfxDing(98);sfxDing(105);vib([20,20,30]);$('#cHint').textContent='極'}else if(!kWin&&wasWin){kStep=Math.floor(c*4);if(AC)voice(AC.currentTime,{type:'sine',f:900,f2:420,a:.01,d:.3,g:.03})}wasWin=kWin;
+  if(useGyro()){if(chT>.35)thrustArmed=true;const nowp=performance.now();if(!kWin){$('#cHint').textContent=(nowp-flatT<600)?'スマホを立てて構えろ':(nowp-badT<700)?'まっすぐ前へ突き出せ':'スマホを前へ突き出せ'}if(thrustAt&&nowp-thrustAt>110)fire(clamp((accPeak-10)/25,.15,1))}
+  else if(!kWin)$('#cHint').textContent='タップで放て';
+  if(chT>20&&state==='charge'){$('#cHint').textContent='気が尽きた';fire(.15)}
+ }
+ if(state==='charge'){
   const pc=Math.round(c*100);$('#pct').innerHTML=pc+'<small>%</small>';$('#gf').style.width=(c/2*100)+'%';$('#gf').classList.toggle('ov',c>1);
-  if(c>=1.97&&overT<=.42&&state==='charge')$('#cHint').textContent='極';
-  if(hold){const n=Math.ceil(dt*60*(2+c*4));for(let k=0;k<n;k++){const d=_t4.set(rnd(-1,1),rnd(-1,1),rnd(-1,1)).normalize().multiplyScalar(rnd(5,11)*(1+c*.3));const p=_t1.copy(head).add(d);spark(p,_t2.set(0,0,0),waveCol,rnd(.35,.6),head)}if(Math.random()<dt*(1+c*3))debris(_t1.set(head.x+rnd(-6,6),0,head.z+rnd(-6,3)),0x55565d,1,.6,2)}
+  {const n=Math.ceil(dt*60*(2+c*4));for(let k=0;k<n;k++){const d=_t4.set(rnd(-1,1),rnd(-1,1),rnd(-1,1)).normalize().multiplyScalar(rnd(5,11)*(1+c*.3));const p=_t1.copy(head).add(d);spark(p,_t2.set(0,0,0),waveCol,rnd(.35,.6),head)}if(Math.random()<dt*(1+c*3))debris(_t1.set(head.x+rnd(-6,6),0,head.z+rnd(-6,3)),0x55565d,1,.6,2)}
   shake=Math.max(shake,c*.12);
  }
  /* fly */
@@ -570,7 +585,7 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min(.05,(now-last)/
 
  /* wave visuals */
  const firing=state==='fly'||state==='clash';const sc=Z[zi].cam;
- let R0=state==='clash'?z.Rw*(1+Math.pow(clamp(clashT/1.25,0,1),2)*.45):state==='charge'||state==='aim'?(.18+c*.34):firing?z.Rw:state==='fail'?z.Rw*Math.max(0,1-failT*.8):0;
+ let R0=state==='clash'?z.Rw*(1+Math.pow(clamp(clashT/1.25,0,1),2)*.45):state==='charge'?(.18+c*.34):firing?z.Rw:state==='fail'?z.Rw*Math.max(0,1-failT*.8):0;
  if(state==='charge'||state==='aim'){const h=c>1?(time*1.4)%1:0;if(c>1)waveCol.setHSL(h,.9,.62);else waveCol.copy(baseCol)}
  else if(firing||state==='fail'){if(superW)waveCol.setHSL((time*.9)%1,1,.55);else waveCol.copy(baseCol).offsetHSL(Math.sin(time*4)*.02,0,0)}
  wave.position.copy(head);const pul=1+Math.sin(time*30)*.04+Math.sin(time*13)*.03;
