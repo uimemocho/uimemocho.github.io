@@ -546,8 +546,10 @@ let rgI=0;
 function ring(p,size,dur,color){const r=rings[rgI];rgI=(rgI+1)%rings.length;r.m.position.set(p.x,.04,p.z);r.t=0;r.d=dur;r.s=size;r.m.material.color.set(color);r.m.visible=true}
 function updRings(dt){for(const r of rings){if(!r.m.visible)continue;r.t+=dt;const p=r.t/r.d;if(p>=1){r.m.visible=false;continue}const s=.2+eOut(p)*r.s;r.m.scale.set(s,1,s);r.m.material.opacity=(1-p)*(1-p)*.75}}
 // legal markers
-const mkGeo=new THREE.CircleGeometry(.12,24);mkGeo.rotateX(-Math.PI/2);
-const mkMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.35,depthWrite:false});
+const mkGeo=new THREE.PlaneGeometry(.68,.68);mkGeo.rotateX(-Math.PI/2);
+const mkTex=(()=>{const c=cv(128,128),x=c.getContext('2d');const g=x.createRadialGradient(64,64,30,64,64,64);g.addColorStop(0,'rgba(255,204,26,.55)');g.addColorStop(1,'rgba(255,204,26,0)');x.fillStyle=g;x.fillRect(0,0,128,128);
+  x.beginPath();x.arc(64,64,34,0,7);x.fillStyle='rgba(0,0,0,.55)';x.fill();x.beginPath();x.arc(64,64,28,0,7);x.fillStyle='#ffcc1a';x.fill();const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return t})();
+const mkMat=new THREE.MeshBasicMaterial({map:mkTex,transparent:true,opacity:1,depthWrite:false,toneMapped:false,fog:false});
 const mkIM=new THREE.InstancedMesh(mkGeo,mkMat,420);mkIM.count=0;mkIM.frustumCulled=false;scene.add(mkIM);const _o=new THREE.Object3D();
 function showMarkers(list){let i=0;for(const mv of list){if(i>=420)break;_o.position.copy(cellPos(mv.c,mv.r,.03));_o.updateMatrix();mkIM.setMatrixAt(i++,_o.matrix)}mkIM.count=i;mkIM.instanceMatrix.needsUpdate=true}
 function hideMarkers(){mkIM.count=0}
@@ -856,7 +858,7 @@ function loop(now){requestAnimationFrame(loop);let rdt=Math.min(.05,(now-last)/1
   updTweens(dt);updSparks(dt);updDebris(dt);updRings(dt);
   if(G.hover&&G.phase==='aim'){G.hover.position.y=1.7+Math.sin(T*4.5)*.08;G.hover.rotation.z=Math.sin(T*3.1)*.06}
   if(selRing.visible)selRing.material.opacity=.55+Math.sin(T*8)*.35;
-  if(mkIM.count)mkMat.opacity=.22+Math.sin(T*4)*.12;
+  if(mkIM.count)mkMat.opacity=.82+Math.sin(T*4)*.18;
   if(G.phase==='aim'&&G.mode==='gauge'){G.gT+=rdt;const ph=(G.gT*1.35)%2;G.gV=ph<1?ph:2-ph;G.gV=eIO(G.gV);$('#needle').style.left=(G.gV*100)+'%'}
   // camera
   const title=G.phase==='title'||G.phase==='map',zmin=clamp(7/(G.N+1.4),.22,1);cam.zoom=clamp(cam.zoom,zmin,1);const lim=(G.N/2+.6)*(1-cam.zoom);cam.px=clamp(cam.px,-lim,lim);cam.pz=clamp(cam.pz,-lim,lim);
