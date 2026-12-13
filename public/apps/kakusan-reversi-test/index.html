@@ -95,13 +95,13 @@ h1 .y{color:var(--acc)}
 </style>
 <div id="hud" class="layer">
   <div class="top">
-    <button class="chip ico" id="pauseBtn" aria-label="一時停止"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg></button>
+    <span aria-hidden="true"></span>
     <div id="score">
       <div class="pl" id="plB"><i class="dot b"></i><div><b id="cB">2</b></div><small>YOU</small></div>
       <div class="mid"><span id="szL">6×6</span><div class="dm"><i id="dmBar"></i></div></div>
       <div class="pl" id="plW"><small>CPU</small><div><b id="cW">2</b></div><i class="dot w"></i></div>
     </div>
-    <button class="chip ico" id="helpBtn2" aria-label="遊び方"><b style="font-family:Anton,sans-serif;font-weight:400;font-size:18px">?</b></button>
+    <button class="chip ico" id="pauseBtn" aria-label="一時停止"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg></button>
   </div>
   <div id="hudSc"><span id="hLv">Lv 1</span>　SCORE<b id="hSc">0</b></div>
   <div id="hint" class="off"></div>
@@ -275,6 +275,7 @@ h1 .y{color:var(--acc)}
 <div id="pause" class="modal hide"><div class="card">
   <div class="mT">一時停止</div>
   <div class="seg" id="sndSeg"><button data-s="1">サウンド ON</button><button data-s="0">OFF</button></div>
+  <div style="text-align:center;margin-top:12px"><button class="chip" id="pHelp">遊び方</button></div>
   <div class="mBtns"><button class="sub" id="pTitle">マップへ</button><button class="pri" id="pResume">続ける</button></div>
   <div class="dbg hide" id="dbgPause"><span>DEBUG</span><button class="chip" data-d="win">勝ちで終える</button><button class="chip" data-d="lose">負けで終える</button></div>
 </div></div>
@@ -318,7 +319,7 @@ const lerp=(a,b,t)=>a+(b-a)*t;
 const eOut=t=>1-Math.pow(1-t,3), eIn=t=>t*t*t, eIO=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 const eBack=t=>{const c=1.70158;return 1+(c+1)*Math.pow(t-1,3)+c*Math.pow(t-1,2)};
 const fmt=n=>Math.round(n).toLocaleString('en-US');
-const BUILD={debug:true,ns:'motto-reversidev:'};
+const BUILD={debug:true,ns:'kakusan-reversidev:'};
 const nsk=k=>k.startsWith('mr_')?BUILD.ns+k.slice(3):k;
 const LS={get(k,d){k=nsk(k);try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){k=nsk(k);try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const isMobile=/iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent)||matchMedia('(pointer:coarse)').matches;
@@ -739,7 +740,7 @@ document.querySelectorAll('#sndSeg button').forEach(b=>b.addEventListener('click
 document.querySelectorAll('#modeSeg button').forEach(b=>b.addEventListener('click',async()=>{G.mode=b.dataset.m;LS.set('mr_mode',G.mode);modeUI();if(G.mode==='sensor'){await enableMotion();checkSensorSoon()}
   if(G.phase==='aim')$('#gauge').classList.toggle('hide',G.mode!=='gauge')}));
 const openHelp=()=>{$('#help').classList.remove('hide');G.paused=!['title','map','result'].includes(G.phase)};
-$('#helpBtn').addEventListener('click',openHelp);$('#helpBtn2').addEventListener('click',openHelp);
+$('#helpBtn').addEventListener('click',openHelp);$('#pHelp').addEventListener('click',()=>{$('#pause').classList.add('hide');openHelp()});
 $('#helpClose').addEventListener('click',()=>{$('#help').classList.add('hide');G.paused=false});
 $('#pauseBtn').addEventListener('click',()=>{$('#pause').classList.remove('hide');G.paused=true});
 $('#pResume').addEventListener('click',()=>{$('#pause').classList.add('hide');G.paused=false});
@@ -769,7 +770,7 @@ function renderMap(){$('#mLv').textContent=SV.lv;$('#mSpd').textContent='拡散�
   $('#mXp').style.width=(SV.lv>=99?100:SV.exp/needExp(SV.lv)*100)+'%';$('#mXpT').textContent=SV.lv>=99?'MAX':SV.exp+' / '+needExp(SV.lv);
   const html=STAGES.map((st,i)=>{const lock=i>SV.clear,clear=i<SV.clear,cur=i===Math.min(SV.clear,STAGES.length-1)&&!clear;
     return '<button class="node '+(lock?'lock':clear?'clear':'')+(cur?' cur':'')+'" data-i="'+i+'"><span class="nNum">'+(clear?'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':lock?'<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10V8a5 5 0 0 1 10 0v2h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V8a3 3 0 0 0-6 0z"/></svg>':(i+1))+'</span>'+
-      '<span><span class="nT">'+(lock?'？？？':st.name)+'</span><br><span class="nS">'+st.n+'×'+st.n+(lock?'':'　'+st.cpu+(clear?'　<span class="ok">クリア</span>':''))+'</span></span></button>'}).reverse().join('');
+      '<span><span class="nT">'+(lock?'？？？':st.name)+'</span><br><span class="nS">'+st.n+'×'+st.n+(lock?'':'　'+st.cpu+(clear?'　<span class="ok">クリア</span>':''))+'</span></span></button>'}).join('');
   $('#mPath').innerHTML=html}
 $('#mPath').addEventListener('click',e=>{const b=e.target.closest('.node');if(!b)return;const i=+b.dataset.i;AU.resume();if(i>SV.clear){AU.back();toast('前のステージに勝つと解放されるよ');return}AU.sel();openStage(i)});
 function openStage(i){const st=STAGES[i];G.pickIdx=i;$('#stN').textContent='STAGE '+(i+1);$('#stT').textContent=st.name;
