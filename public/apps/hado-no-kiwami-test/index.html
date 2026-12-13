@@ -454,13 +454,13 @@ function vib(p){if(cfg.vib==='1'&&navigator.vibrate)try{navigator.vibrate(p)}cat
 
 /* ---------- sensors ---------- */
 let gyroOK=false,accPeak=0,thrustAt=0,thrustArmed=false,tiltX=0,lastAccT=0,flatNow=false,flatT=0,badT=0;const gLP={x:0,y:0,z:0,ok:false};
-/* thrust detection with anti-cheat:
+/* thrust detection (any sharp thrust or swing fires at once) with anti-cheat:
    - linear accel must point along the screen normal (device z): a real forward punch, not a spin or a shake sideways
    - the phone must be held up (not lying flat): gravity may not sit mostly on z
    - yaw spin (rotation about z, the "spin it on the floor" trick) above 300 deg/s invalidates the sample */
-function onMotion(e){const now=performance.now();const g=e.accelerationIncludingGravity;let a=e.acceleration;if(g&&g.x!=null){if(!gLP.ok){gLP.x=g.x;gLP.y=g.y;gLP.z=g.z;gLP.ok=true}else{gLP.x+=(g.x-gLP.x)*.08;gLP.y+=(g.y-gLP.y)*.08;gLP.z+=(g.z-gLP.z)*.08}flatNow=Math.abs(gLP.z)>8.2;if(flatNow)flatT=now;gyroOK=true;lastAccT=now;if(!a||a.x==null)a={x:g.x-gLP.x,y:g.y-gLP.y,z:g.z-gLP.z}}else if(a&&a.x!=null){gyroOK=true;lastAccT=now}else return;
- if(!thrustArmed)return;const m=Math.hypot(a.x,a.y,a.z),az=Math.abs(a.z);const rr=e.rotationRate;const spin=rr&&rr.alpha!=null?Math.abs(rr.alpha):0;const wasFlat=now-flatT<600;const valid=!wasFlat&&az>m*.62&&spin<300;if(!valid&&m>12)badT=now;
- if(!thrustAt){if(m>12&&valid){thrustAt=now;accPeak=az}}else if(valid)accPeak=Math.max(accPeak,az)}
+function onMotion(e){const now=performance.now();const g=e.accelerationIncludingGravity;let a=e.acceleration;if(g&&g.x!=null){if(!gLP.ok){gLP.x=g.x;gLP.y=g.y;gLP.z=g.z;gLP.ok=true}else{gLP.x+=(g.x-gLP.x)*.08;gLP.y+=(g.y-gLP.y)*.08;gLP.z+=(g.z-gLP.z)*.08}flatNow=Math.abs(gLP.z)>9.1;if(flatNow)flatT=now;gyroOK=true;lastAccT=now;if(!a||a.x==null)a={x:g.x-gLP.x,y:g.y-gLP.y,z:g.z-gLP.z}}else if(a&&a.x!=null){gyroOK=true;lastAccT=now}else return;
+ if(!thrustArmed)return;const m=Math.hypot(a.x,a.y,a.z);const rr=e.rotationRate;const spin=rr&&rr.alpha!=null?Math.abs(rr.alpha):0;const nearFlat=Math.abs(gLP.z)>8;const valid=now-flatT>400&&!(nearFlat&&spin>200);if(!valid&&m>8)badT=now;
+ if(!thrustAt){if(m>8.5&&valid){thrustAt=now;accPeak=m}}else if(valid)accPeak=Math.max(accPeak,m)}
 function onOri(e){if(e.gamma!=null){gyroOK=true;tiltX=clamp(e.gamma/28,-1,1)}}
 async function askSensors(){if(cfg.ctrl==='swipe')return;try{if(window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==='function'){const r=await DeviceMotionEvent.requestPermission();if(r!=='granted')return}if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function'){try{await DeviceOrientationEvent.requestPermission()}catch(e){}}}catch(e){return}addEventListener('devicemotion',onMotion);addEventListener('deviceorientation',onOri)}
 const useGyro=()=>cfg.ctrl!=='swipe'&&gyroOK&&performance.now()-lastAccT<1500;
@@ -545,7 +545,7 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min(.05,(now-last)/
  if(state==='charge'){chT+=dt;c=chargeAt(chT);humSet(c);
   const st=Math.floor(c*4+1e-6);if(st>kStep){kStep=st;sfxDing(62+st*3);if(st===4)vib(15)}else if(st<kStep-1)kStep=st;
   if(kWin&&!wasWin){sfxDing(98);sfxDing(105);vib([20,20,30]);$('#cHint').textContent='極'}else if(!kWin&&wasWin){kStep=Math.floor(c*4);if(AC)voice(AC.currentTime,{type:'sine',f:900,f2:420,a:.01,d:.3,g:.03})}wasWin=kWin;
-  if(useGyro()){if(chT>.35)thrustArmed=true;const nowp=performance.now();if(!kWin){$('#cHint').textContent=(nowp-flatT<600)?'スマホを立てて構えろ':(nowp-badT<700)?'まっすぐ前へ突き出せ':'スマホを前へ突き出せ'}if(thrustAt&&nowp-thrustAt>110)fire(clamp((accPeak-10)/25,.15,1))}
+  if(useGyro()){if(chT>.25)thrustArmed=true;const nowp=performance.now();if(!kWin){$('#cHint').textContent=(nowp-flatT<600)?'スマホを立てて構えろ':'スマホを前へ突き出せ'}if(thrustAt&&nowp-thrustAt>60)fire(clamp((accPeak-8)/22,.15,1))}
   else if(!kWin)$('#cHint').textContent='タップで放て';
   if(chT>20&&state==='charge'){$('#cHint').textContent='気が尽きた';fire(.15)}
  }
