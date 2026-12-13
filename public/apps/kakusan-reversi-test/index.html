@@ -18,7 +18,7 @@ LAYOUT: 画面全体が3D。UIは上部スコアと下部の最小限、結果�
 */
 :root{--f:"Noto Sans JP","Hiragino Sans",system-ui,sans-serif;--d:"Dela Gothic One","Noto Sans JP",sans-serif;--bg:#070807;--ink:#efe9de;--dim:#8f8a80;--acc:#ffcc1a;--line:rgba(239,233,222,.16)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;font:500 15px/1.6 var(--f);-webkit-user-select:none;user-select:none;touch-action:manipulation;overscroll-behavior:none}
+html,body{margin:0;height:100%;width:100%;background:var(--bg);color:var(--ink);overflow:hidden;font:500 15px/1.6 var(--f);-webkit-user-select:none;user-select:none;touch-action:manipulation;overscroll-behavior:none}
 #gl{position:fixed;inset:0;width:100%;height:100%;display:block}
 #vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 46%,transparent 52%,rgba(0,0,0,.6) 100%)}
 .layer{position:fixed;inset:0;pointer-events:none;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
@@ -118,8 +118,9 @@ h1 .y{color:var(--acc)}
 #oke.on{animation:okeIn .42s cubic-bezier(.15,.9,.25,1) forwards,okeLoop .46s .42s ease-in-out infinite}
 @keyframes okeIn{0%{opacity:0;transform:scale(3.2)}14%{opacity:1;transform:scale(.86)}26%{opacity:.25;transform:scale(1.06)}38%{opacity:1}60%{transform:scale(.97)}100%{opacity:1;transform:scale(1)}}
 @keyframes okeLoop{0%,100%{opacity:1;transform:scale(1)}18%{opacity:.2}30%{opacity:1}55%{opacity:.85;transform:scale(1.13)}}
-#boom{position:fixed;left:0;right:0;display:flex;justify-content:center;overflow:visible;transform-origin:50% 50%;top:max(20%,calc(env(safe-area-inset-top) + 96px));text-align:center;font-weight:900;line-height:1;pointer-events:none;color:var(--ink);-webkit-text-stroke:2px #000;paint-order:stroke fill;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5)) drop-shadow(0 0 8px rgba(0,0,0,.45));opacity:0;white-space:nowrap;z-index:4}
-#boom .bi{display:inline-block;transform-origin:50% 50%;letter-spacing:-.02em}
+#boom{position:fixed;left:50%;width:0;height:0;overflow:visible;transform-origin:0 0;top:calc(max(20%,calc(env(safe-area-inset-top) + 96px)) + .55em);text-align:center;font-weight:900;line-height:1;pointer-events:none;color:var(--ink);-webkit-text-stroke:2px #000;paint-order:stroke fill;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5)) drop-shadow(0 0 8px rgba(0,0,0,.45));opacity:0;white-space:nowrap;z-index:4}
+#boom .bi{position:absolute;left:0;top:0;display:block;white-space:nowrap;transform:translate(-50%,-50%);transform-origin:50% 50%}
+#fontWarm{position:fixed;left:-9999px;top:0;font-weight:900;opacity:0;pointer-events:none;white-space:nowrap}
 #boom.go{animation:boom 1s cubic-bezier(.15,.9,.25,1) forwards}
 #boom.hot{color:var(--acc)}
 @keyframes boom{0%{opacity:0;transform:scale(1.06)}6%{opacity:1;transform:scale(.9)}16%{transform:scale(1.04)}24%{transform:scale(1)}70%{opacity:1}100%{opacity:0;transform:scale(1.04)}}
@@ -156,7 +157,7 @@ h1 .y{color:var(--acc)}
 @keyframes bnr{0%{opacity:0;transform:translateY(-50%) scale(1.5)}12%{opacity:1;transform:translateY(-50%) scale(1)}78%{opacity:1}100%{opacity:0;transform:translateY(-50%) scale(1.04)}}
 </style>
 <div id="oke">置け<span class="bang"><i>！</i></span></div>
-<div id="boom"></div>
+<div id="boom"></div><div id="fontWarm" aria-hidden="true">ぺちっパチン!バチィン!ドンッ!ドゴォッ!!ズドォン!!ゴガァン!!!ドッゴォォン!!!拡散取った置け！</div>
 <div id="opv"><div id="rays"></div><div class="opg"><div id="hitWho" class="hide">敵</div><div class="cnt"><div class="ci" id="ciS"><span class="cl">拡散</span><b id="cS">0</b></div><div class="ci" id="ciT"><span class="cl">取った</span><b id="cT">0</b></div></div></div></div>
 <div id="banner"><div class="a"></div><div class="b"></div></div>
 
@@ -641,12 +642,13 @@ function flyFragment(P,t,col,tier,delay,gen){return wait(delay).then(()=>{if(gen
     return applyFlips(fl,t.c,t.r,col)})})}
 
 let flashV=0,lightV=0;
+function fitBoom(){const bm=$('#boom'),bi=bm.querySelector('.bi');if(!bi)return;const vv=window.visualViewport,W=vv?vv.width:innerWidth,L=vv?vv.offsetLeft:0;bm.style.left=(L+W/2)+'px';const rw=bi.offsetWidth,mx=W*.9/1.06,k=rw>mx?mx/rw:1;bi.style.transform='translate(-50%,-50%) scaleX('+k.toFixed(3)+')'}
 function impact(P,tier,m){const k=tier/7;
   hitStop=.06+k*.28;cam.shake=.06+k*.5;flashV=Math.min(.9,.15+k*.9);lightV=2+k*14;impactL.position.set(P.x,1.2,P.z);
   AU.slam(tier);if(tier>=1)AU.crack(tier);
   emitSparks(P,30+tier*70,2.5+tier*1.2,tier>=6?PAL_RAIN:PAL_FIRE);
   ring(P,1+tier*.35,.45+k*.3,0xffe0a0);if(tier>=3)ring(P,1.6+tier*.5,.7+k*.3,0xffffff);if(tier>=5)ring(P,2.4+tier*.6,.95,0xff8a40);
-  const bm=$('#boom'),w=BOOMS[tier];bm.innerHTML='';const bi=document.createElement('span');bi.className='bi';bi.textContent=w;bm.appendChild(bi);bm.style.fontSize=Math.max(24,Math.min(170,Math.min(innerWidth,innerHeight*.75)*.42)*[.28,.36,.45,.55,.66,.78,.9,1][tier])+'px';{const rw=bi.offsetWidth,mx=innerWidth*.9/1.06;bi.style.transform=rw>mx?'scaleX('+(mx/rw).toFixed(3)+')':''}bm.className='';void bm.offsetWidth;bm.className='go'+(tier>=4?' hot':'');
+  const bm=$('#boom'),w=BOOMS[tier];bm.innerHTML='';const bi=document.createElement('span');bi.className='bi';bi.textContent=w;bm.appendChild(bi);bm.style.fontSize=Math.max(24,Math.min(170,Math.min(innerWidth,innerHeight*.75)*.42)*[.28,.36,.45,.55,.66,.78,.9,1][tier])+'px';fitBoom();{const t0=performance.now(),f=()=>{if(!bi.isConnected)return;fitBoom();if(performance.now()-t0<900)requestAnimationFrame(f)};requestAnimationFrame(f)}bm.className='';void bm.offsetWidth;bm.className='go'+(tier>=4?' hot':'');
   if(navigator.vibrate)try{navigator.vibrate(tier>=5?[70,30,110]:20+tier*12)}catch(e){}
   // squash
   tween(.3,p=>{const s=p<.25?1-p/.25*.45:.55+eBack((p-.25)/.75)*.45;m.scale.set(2-s,s,2-s);m.scale.y=s});
