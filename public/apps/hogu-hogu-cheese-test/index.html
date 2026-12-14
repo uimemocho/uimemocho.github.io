@@ -299,7 +299,6 @@ function rebuildSector(s){cheese.remove(s.mesh);s.mesh.geometry.dispose();makeSe
 function killSector(s){s.alive=false;cheese.remove(s.mesh);s.mesh.geometry.dispose();s.mesh=null;dropHair(s,'hairT');dropHair(s,'hairB')}
 const drop={t:1,on:false,y:0};
 function spawnCheese(){
-  hangs.length=0;
   for(const s of sectors)if(s.alive)killSector(s);
   sectors=[];
   LAYERS.forEach((L,li)=>{const step=Math.PI*2/L.n,off=Math.random()*step;
@@ -351,22 +350,22 @@ function simulateRope(p,dt){
   const hx=p.rc*p.radV.x,hy=p.end-L,hz=p.rc*p.radV.z;
   let tx=p.tipTarget.x-hx,ty=p.dir*p.tipTarget.y-hy,tz=p.tipTarget.z-hz;const td=Math.hypot(tx,ty,tz)||1e-6;
   const allow=L*1.06+Math.min(p.excess,.9)*.35,tdc=Math.min(td,allow);
-  p.thin=p.hang?1:1/Math.sqrt(1+Math.max(0,tdc-L*1.02)/Math.max(L,.35));
+  p.thin=1/Math.sqrt(1+Math.max(0,tdc-L*1.02)/Math.max(L,.35));
   const TX=hx+tx/td*tdc,TY=hy+ty/td*tdc,TZ=hz+tz/td*tdc;
   const sub=3,h=Math.max(dt,1e-3)/sub,g=-5*p.dir*h*h,bend=.12+.06*p.k;p.lastH=h;
   for(let it=0;it<sub;it++){
-    for(let i=p.hang?0:1;i<j;i++){const o=i*3;for(let c=0;c<3;c++){const v=(X[o+c]-Xp[o+c])*(p.hang?.975:.982);Xp[o+c]=X[o+c];X[o+c]+=v}X[o+1]+=g}
+    for(let i=1;i<j;i++){const o=i*3;for(let c=0;c<3;c++){const v=(X[o+c]-Xp[o+c])*.982;Xp[o+c]=X[o+c];X[o+c]+=v}X[o+1]+=g}
     for(let i=j;i<M;i++){const o=i*3;bodyPos(p,i*ds,X,o);Xp[o]=X[o];Xp[o+1]=X[o+1];Xp[o+2]=X[o+2]}
-    if(j>0&&!p.hang){const f=1/(sub-it);Xp[0]=X[0];Xp[1]=X[1];Xp[2]=X[2];X[0]+=(TX-X[0])*f;X[1]+=(TY-X[1])*f;X[2]+=(TZ-X[2])*f}
+    if(j>0){const f=1/(sub-it);Xp[0]=X[0];Xp[1]=X[1];Xp[2]=X[2];X[0]+=(TX-X[0])*f;X[1]+=(TY-X[1])*f;X[2]+=(TZ-X[2])*f}
     for(let k=0;k<10;k++){
-      for(let i=0;i<j-1;i++){const a=i*3,b=a+3;const dx=X[b]-X[a],dy=X[b+1]-X[a+1],dz=X[b+2]-X[a+2],d=Math.hypot(dx,dy,dz)||1e-6,wa=(i===0&&!p.hang)?0:1,w=wa+1,c=(d-ds)/d/w*.95;
+      for(let i=0;i<j-1;i++){const a=i*3,b=a+3;const dx=X[b]-X[a],dy=X[b+1]-X[a+1],dz=X[b+2]-X[a+2],d=Math.hypot(dx,dy,dz)||1e-6,wa=i===0?0:1,w=wa+1,c=(d-ds)/d/w*.95;
         X[a]+=dx*c*wa;X[a+1]+=dy*c*wa;X[a+2]+=dz*c*wa;X[b]-=dx*c;X[b+1]-=dy*c;X[b+2]-=dz*c}
       if(j>=2){const o=(j-1)*3,rest=Math.max(1e-3,L-(j-1)*ds),dx=X[o]-hx,dy=X[o+1]-hy,dz=X[o+2]-hz,d=Math.hypot(dx,dy,dz)||1e-6,c=(d-rest)/d*.95;X[o]-=dx*c;X[o+1]-=dy*c;X[o+2]-=dz*c}
       for(let i=1;i<j-1;i++){const o=i*3;for(let c=0;c<3;c++)X[o+c]+=((X[o-3+c]+X[o+3+c])*.5-X[o+c])*bend}
       if(k%2===0){const wmin=.09+.05*p.k,w2=wmin*wmin; // 自己衝突（たるんだ時に潰れない）
         for(let a=0;a<j;a++)for(let b=a+3;b<j;b++){const oa=a*3,ob=b*3,dx=X[ob]-X[oa],dy=X[ob+1]-X[oa+1],dz=X[ob+2]-X[oa+2],dd=dx*dx+dy*dy+dz*dz;
-          if(dd<w2&&dd>1e-10){const d=Math.sqrt(dd),wa=(a===0&&!p.hang)?0:1,c=(wmin-d)/d/(wa+1);X[oa]-=dx*c*wa;X[oa+1]-=dy*c*wa;X[oa+2]-=dz*c*wa;X[ob]+=dx*c;X[ob+1]+=dy*c;X[ob+2]+=dz*c}}}
-      for(let i=p.hang?0:1;i<j;i++){if(L-i*ds<.3)continue;const o=i*3,r=Math.hypot(X[o],X[o+2]),lim=R*1.03;
+          if(dd<w2&&dd>1e-10){const d=Math.sqrt(dd),wa=a===0?0:1,c=(wmin-d)/d/(wa+1);X[oa]-=dx*c*wa;X[oa+1]-=dy*c*wa;X[oa+2]-=dz*c*wa;X[ob]+=dx*c;X[ob+1]+=dy*c;X[ob+2]+=dz*c}}}
+      for(let i=1;i<j;i++){if(L-i*ds<.3)continue;const o=i*3,r=Math.hypot(X[o],X[o+2]),lim=R*1.03;
         if(r<lim&&Math.abs(X[o+1])<H/2+.05){if(r>1e-4){X[o]*=lim/r;X[o+2]*=lim/r}else{X[o]=p.radV.x*lim;X[o+2]=p.radV.z*lim}}}
     }
   }
@@ -396,8 +395,7 @@ function spawnThread(th,p){
 }
 function applyDeform(p,dt){
   simulateRope(p,dt);
-  for(const s of p.list){const at=s.mesh.geometry.attributes.position;deformInto(at.array,s.orig,p);at.needsUpdate=true;s.mesh.geometry.computeVertexNormals();s.mesh.geometry.computeBoundingSphere()}
-  if(p.hang)return;
+  for(const s of p.list){const at=s.mesh.geometry.attributes.position;deformInto(at.array,s.orig,p);at.needsUpdate=true;s.mesh.geometry.computeVertexNormals()}
   // 糸を引く繊維
   const arr=thrGeo.attributes.position.array;
   if(p.tear<.03){arr.fill(0);threadMat.opacity=0}
@@ -492,13 +490,6 @@ function startPull(px,py,grip){
       if(!best||endOf(s)>endOf(best)+.02||(Math.abs(endOf(s)-endOf(best))<=.02&&s.li>best.li))best=s}
   }
   if(!best)return false;
-  const hg=hangs.find(h=>h.list.includes(best));
-  if(hg){ // 垂れ下がった繊維をつかみ直して続きから
-    hangs.splice(hangs.indexOf(hg),1);hg.hang=false;hg.stress=0;hg.excess=0;for(const t of hg.threads)t.on=false;
-    fingerWorld(ptr.x,ptr.y,_v2);hg.fPrev.copy(_v2);hg.fVel.set(0,0,0);cheese.worldToLocal(hg.F0.copy(_v2));
-    hg.tipStart.set(hg.Q[0],hg.dir*hg.Q[1],hg.Q[2]);hg.tipTarget.copy(hg.tipStart);
-    pull=hg;ptr.phase='pull';sfx.grab();buzz(6);return true;
-  }
   const L=LAYERS[best.li],k=1+Math.round(grip*(L.maxK-1)),list=[best];
   const same=sectors.filter(s=>s.alive&&s.li===best.li),byIdx=i=>same.find(s=>s.i===((i%L.n)+L.n)%L.n);
   for(let step=1;list.length<k&&step<L.n;step++)for(const d of [1,-1]){if(list.length>=k)break;const s=byIdx(best.i+d*step);
@@ -556,13 +547,12 @@ function updatePull(dt){
   if(sens.mode!=='hold'&&p.tear>.15&&liveP(ptr)<p.grip*.28)return finishPull('slip');
 }
 let score=0,combo=0,maxCombo=0,peels=0,perfects=0,fineSum=0,timeLeft=GAME_TIME,state='title';
-const pieces=[],hangs=[];
+const pieces=[];
 function finishPull(kind){
   const p=pull;pull=null;if(ptr.phase==='pull')ptr.phase='idle';sfx.tear(0);
   threadMat.opacity=0;fzLines.visible=false;rs.tgt.set(0,0,0);
   setBar('tBar',0);$('tTxt').textContent='―';
   const hk=p.dir===1?'hairT':'hairB';
-  if(kind==='release'&&p.tear>=.14){p.hang=true;p.excess=0;hangs.push(p);sfx.snap(.25);return}
   if(p.tear<.14){for(const s of p.list){const at=s.mesh.geometry.attributes.position;at.array.set(s.orig);at.needsUpdate=true;s.mesh.geometry.computeVertexNormals();if(s[hk])s[hk].visible=true}
     rs.v.addScaledVector(p.pullW,-1.2);return}
   cheese.updateMatrixWorld();
@@ -805,7 +795,6 @@ function loop(now){
     else if(ptr.phase==='pull'&&pull){setBar('gBar',pull.grip);$('gTier').textContent=tierOf(pull.grip)}
     else if(ptr.id===null){setBar('gBar',0);$('gTier').textContent='―'}
     if(pull)updatePull(dt);
-    for(const h of hangs)applyDeform(h,dt);
     updHud();
     if(timeLeft<=0){timeLeft=0;updHud();endGame()}
   }
