@@ -834,22 +834,39 @@ async function endGame(wipe){G.phase='result';hint('');$('#tapzone').classList.r
   await makeShot(res,b,w,rk,t);
   if(ups){AU.fanfare(true);await banner('LEVEL UP','Lv '+lv0+' → '+SV.lv)}
   $('#hud').classList.remove('on');$('#result').classList.add('on');cam.tElev=.95;setTimeout(()=>{$('#rXp').style.width=(SV.lv>=99?100:SV.exp/needExp(SV.lv)*100)+'%'},350)}
-async function makeShot(res,b,w,rk,t){try{renderer.render(scene,camera);const W=1200,H=630,c=cv(W,H),x=c.getContext('2d'),src=canvas;
-    const sa=src.width/src.height,da=W/H;let sw=src.width,sh=src.height,sx=0,sy=0;if(sa>da){sw=sh*da;sx=(src.width-sw)/2}else{sh=sw/da;sy=(src.height-sh)/2}
-    x.fillStyle='#070807';x.fillRect(0,0,W,H);x.drawImage(src,sx,sy,sw,sh,0,0,W,H);
-    const g=x.createLinearGradient(0,0,W,0);g.addColorStop(0,'rgba(7,8,7,.92)');g.addColorStop(.62,'rgba(7,8,7,.55)');g.addColorStop(1,'rgba(7,8,7,.1)');x.fillStyle=g;x.fillRect(0,0,W,H);
+function renderShareBoard(W,H){const pr0=renderer.getPixelRatio(),fov0=camera.fov,fn=scene.fog.near,ff=scene.fog.far,mk=mkIM.count,sr=selRing.visible;
+  mkIM.count=0;selRing.visible=false;dropStone(G.hover);G.hover=null;syncStones();
+  const N=G.N,az=-.5,el=.9,d=(N+1.6)*1.62;camera.fov=30;camera.aspect=W/H;camera.position.set(Math.sin(az)*Math.cos(el)*d,Math.sin(el)*d,Math.cos(az)*Math.cos(el)*d);camera.lookAt(0,0,0);
+  camera.setViewOffset(W,H,-W*.22,H*.02,W,H);camera.updateProjectionMatrix();scene.fog.near=d*1.4;scene.fog.far=d*4;
+  renderer.setPixelRatio(1);renderer.setSize(W,H,false);renderer.render(scene,camera);
+  const c=cv(W,H);c.getContext('2d').drawImage(canvas,0,0,W,H);
+  camera.clearViewOffset();camera.fov=fov0;scene.fog.near=fn;scene.fog.far=ff;mkIM.count=mk;selRing.visible=sr;renderer.setPixelRatio(pr0);resize();return c}
+async function makeShot(res,b,w,rk,t){try{const W=1200,H=630,c=cv(W,H),x=c.getContext('2d');
+    x.fillStyle='#070807';x.fillRect(0,0,W,H);x.drawImage(renderShareBoard(W,H),0,0);
+    let g=x.createLinearGradient(0,0,W,0);g.addColorStop(0,'rgba(7,8,7,.94)');g.addColorStop(.38,'rgba(7,8,7,.82)');g.addColorStop(.58,'rgba(7,8,7,.2)');g.addColorStop(1,'rgba(7,8,7,0)');x.fillStyle=g;x.fillRect(0,0,W,H);
+    g=x.createRadialGradient(W*.72,H*.5,H*.3,W*.72,H*.5,W*.75);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.45)');x.fillStyle=g;x.fillRect(0,0,W,H);
     try{await document.fonts.ready}catch(e){}
-    x.save();x.translate(64,128);x.transform(1,0,-.21,1,0,0);x.font='86px "Dela Gothic One"';x.shadowColor='rgba(0,0,0,.8)';x.shadowOffsetY=1;x.shadowBlur=8;x.fillStyle='#ffcc1a';x.fillText('拡散性',0,0);const mw=x.measureText('拡散性').width;x.fillStyle='#fff';x.fillText('リバーシ',mw,0);x.restore();
-    x.fillStyle='#ffcc1a';x.font='26px Anton';x.fillText('S P R E A D   R E V E R S I',70,172);
-    x.fillStyle='#efe9de';x.font='900 44px "Noto Sans JP"';{let xx=70;const seg=t=>{x.fillText(t,xx,262);xx+=x.measureText(t).width},stone=wh=>{const r=17,cx=xx+r,cy=262-16,g=x.createRadialGradient(cx-r*.3,cy-r*.4,1,cx,cy,r);if(wh){g.addColorStop(0,'#ffffff');g.addColorStop(.7,'#d9d4ca');g.addColorStop(1,'#b9b3a8')}else{g.addColorStop(0,'#8a8a8a');g.addColorStop(.22,'#3a3a3a');g.addColorStop(.62,'#0e0e0e');g.addColorStop(1,'#050505')}x.save();x.shadowColor='rgba(0,0,0,.6)';x.shadowBlur=4;x.shadowOffsetY=1;x.fillStyle=g;x.beginPath();x.arc(cx,cy,r,0,7);x.fill();x.restore();if(!wh){x.strokeStyle='rgba(255,255,255,.28)';x.lineWidth=1.5;x.beginPath();x.arc(cx,cy,r-.5,0,7);x.stroke()}xx+=r*2+10};
-    seg('STAGE '+(G.stageIdx+1)+'　'+(res==='win'?'勝利':res==='lose'?'敗北':'引き分け')+'　');stone(true);seg(String(b)+'  −  ');stone(false);seg(String(w))}
-    const col2=(lb,v,xx)=>{x.fillStyle='#ffcc1a';x.font='900 26px "Noto Sans JP"';x.fillText(lb,xx,332);x.fillStyle='#efe9de';x.font='110px Anton';x.fillText(fmt(v),xx,446);return x.measureText(fmt(v)).width};
-    const w1=col2('拡散',G.sc.s,70);col2('取った',G.sc.t,70+Math.max(170,w1+60));
-    x.fillStyle='#8f8a80';x.font='700 24px "Noto Sans JP"';x.fillText('スコア '+fmt(G.sc.s+G.sc.t),70,488);
+    const L=64,sh=(blur=10)=>{x.shadowColor='rgba(0,0,0,.6)';x.shadowBlur=blur;x.shadowOffsetY=1},ns=()=>{x.shadowColor='transparent';x.shadowBlur=0;x.shadowOffsetY=0};
+    // logo
+    x.save();x.translate(L,84);x.transform(1,0,-.21,1,0,0);x.font='46px "Dela Gothic One"';sh(8);x.fillStyle='#ffcc1a';x.fillText('拡散性',0,0);const mw=x.measureText('拡散性').width;x.fillStyle='#fff';x.fillText('リバーシ',mw,0);x.restore();
+    // stage / result line
+    const resT=res==='win'?'勝利':res==='lose'?'敗北':'引き分け';sh(6);x.font='900 26px "Noto Sans JP"';x.fillStyle='#8f8a80';x.fillText('STAGE '+(G.stageIdx+1),L,146);let xx=L+x.measureText('STAGE '+(G.stageIdx+1)+'　').width;
+    x.fillStyle=res==='win'?'#ffcc1a':res==='lose'?'#ff5a36':'#efe9de';x.fillText(resT,xx,146);ns();
+    // rank big + score big
     const rc={E:'#efe9de',D:'#efe9de',C:'#efe9de',B:'#d9e6ff',A:'#ffcc1a',S:'#ff9d2e',SS:'#ff5a36'}[rk];
-    if(rc)x.fillStyle=rc;else{const rg=x.createLinearGradient(70,0,330,0);['#ff5a36','#ffcc1a','#7dffb5','#6fb6ff','#d27dff'].forEach((cc,i)=>rg.addColorStop(i/4,cc));x.fillStyle=rg}
-    x.font='64px Anton';x.fillText(rk,70,560);const rw=x.measureText(rk).width;x.fillStyle='#efe9de';x.font='900 30px "Noto Sans JP"';x.fillText(TITLES[t][0],92+rw,552);
-    x.fillStyle='#8f8a80';x.font='700 20px "Noto Sans JP"';x.fillText('uimemocho.github.io',70,598);
+    x.font='190px Anton';const rkW=x.measureText(rk).width;
+    if(rc)x.fillStyle=rc;else{const rg=x.createLinearGradient(L,0,L+rkW,0);['#ff5a36','#ffcc1a','#7dffb5','#6fb6ff','#d27dff'].forEach((cc,i)=>rg.addColorStop(i/4,cc));x.fillStyle=rg}
+    sh(14);x.fillText(rk,L,360);
+    const sx=L+rkW+44,sc=G.sc.s+G.sc.t;x.fillStyle='#ffcc1a';x.font='900 24px "Noto Sans JP"';x.fillText('スコア',sx,206);
+    x.fillStyle='#efe9de';x.font='150px Anton';x.fillText(fmt(sc),sx,360);
+    x.font='900 30px "Noto Sans JP"';x.fillStyle='#efe9de';x.fillText(TITLES[t][0],L+4,412);
+    // small breakdown
+    const sm=(lb,v,px)=>{x.fillStyle='#8f8a80';x.font='900 20px "Noto Sans JP"';x.fillText(lb,px,478);const lw=x.measureText(lb).width;x.fillStyle='#efe9de';x.font='48px Anton';x.fillText(fmt(v),px+lw+12,484);return lw+12+x.measureText(fmt(v)).width};
+    const w1=sm('拡散',G.sc.s,L+4);sm('取った',G.sc.t,L+4+w1+44);
+    // stones + url
+    const stone=(wh,cx,cy)=>{const r=13,g2=x.createRadialGradient(cx-r*.3,cy-r*.4,1,cx,cy,r);if(wh){g2.addColorStop(0,'#ffffff');g2.addColorStop(.7,'#d9d4ca');g2.addColorStop(1,'#b9b3a8')}else{g2.addColorStop(0,'#8a8a8a');g2.addColorStop(.22,'#3a3a3a');g2.addColorStop(.62,'#0e0e0e');g2.addColorStop(1,'#050505')}x.fillStyle=g2;x.beginPath();x.arc(cx,cy,r,0,7);x.fill();if(!wh){x.strokeStyle='rgba(255,255,255,.28)';x.lineWidth=1.4;x.beginPath();x.arc(cx,cy,r-.5,0,7);x.stroke()}};
+    let bx=L+4;stone(true,bx+13,560);bx+=34;x.fillStyle='#efe9de';x.font='30px Anton';x.fillText(String(b),bx,571);bx+=x.measureText(String(b)).width+26;stone(false,bx+13,560);bx+=34;x.fillStyle='#efe9de';x.fillText(String(w),bx,571);
+    ns();x.fillStyle='rgba(239,233,222,.55)';x.font='700 18px "Noto Sans JP"';x.textAlign='right';x.fillText('uimemocho.github.io',W-40,H-32);x.textAlign='left';
     const url=c.toDataURL('image/png');$('#shot').src=url;const bl=await new Promise(r=>{try{c.toBlob(r,'image/png')}catch(e){r(null)}});G.shareFile=bl?new File([bl],'kakusan-reversi.png',{type:'image/png'}):null}catch(e){G.shareFile=null}}
 $('#shareX').addEventListener('click',e=>{const f=G.shareFile;if(f&&navigator.canShare&&navigator.share){try{if(navigator.canShare({files:[f]})){e.preventDefault();navigator.share({files:[f],text:G.shareText+GAME_URL}).catch(()=>{})}}catch(err){}}});
 
