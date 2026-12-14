@@ -269,7 +269,7 @@ h1 .y{color:var(--acc)}
     <li>勝つと次のステージへ<span>ステージが進むほど盤が大きくなります（6×6 → 20×20、全8ステージ）。</span></li>
     <li>対戦するたびに経験値<span>レベルが上がると拡散力アップ。同じ強さで叩いても、たくさん飛び散ります。勝てない相手は、クリア済みのステージで鍛えよう。</span></li>
   </ol>
-  <div class="segL">判定方法</div>
+  <div class="segL" id="modeL">判定方法</div>
   <div class="seg" id="modeSeg"><button data-m="sensor">センサー</button><button data-m="gauge">ゲージ</button></div>
   <p class="note">センサーは加速度と感圧で叩いた強さを測ります。スマホを片手でしっかり持ち、落とさないよう、ほどほどに。</p>
   <div class="mBtns one"><button class="pri" id="helpClose">閉じる</button></div>
@@ -322,7 +322,7 @@ const lerp=(a,b,t)=>a+(b-a)*t;
 const eOut=t=>1-Math.pow(1-t,3), eIn=t=>t*t*t, eIO=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 const eBack=t=>{const c=1.70158;return 1+(c+1)*Math.pow(t-1,3)+c*Math.pow(t-1,2)};
 const fmt=n=>Math.round(n).toLocaleString('en-US');
-const BUILD={debug:true,ns:'kakusan-reversidev:'};
+const BUILD={debug:true,ns:'kakusan-reversidev:',gauge:false};
 const nsk=k=>k.startsWith('mr_')?BUILD.ns+k.slice(3):k;
 const LS={get(k,d){k=nsk(k);try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){k=nsk(k);try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const isMobile=/iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent)||matchMedia('(pointer:coarse)').matches;
@@ -444,7 +444,7 @@ floor.rotation.x=-Math.PI/2;floor.position.y=-.645;floor.receiveShadow=true;scen
 
 /* ---------- game state ---------- */
 const G={N:6,grid:null,turn:1,player:1,phase:'title',sel:null,hover:null,dmg:0,sc:{s:0,t:0},hit:null,gen:0,paused:false,reserved:new Set(),shareFile:null,
-  mode:LS.get('mr_mode','sensor'),stageIdx:0};
+  mode:'sensor',stageIdx:0};
 let stones=new Map();
 const id=(c,r)=>r*G.N+c;
 const inB=(c,r)=>c>=0&&r>=0&&c<G.N&&r<G.N;
@@ -755,9 +755,9 @@ $('#helpClose').addEventListener('click',()=>{$('#help').classList.add('hide');G
 $('#pauseBtn').addEventListener('click',()=>{$('#pause').classList.remove('hide');G.paused=true});
 $('#pResume').addEventListener('click',()=>{$('#pause').classList.add('hide');G.paused=false});
 $('#pTitle').addEventListener('click',()=>{$('#pause').classList.add('hide');G.paused=false;toTitle()});
-function checkSensorSoon(){setTimeout(()=>{if(G.mode==='sensor'&&performance.now()-motionSeen>1500){G.mode='gauge';modeUI();if(G.phase==='aim')$('#gauge').classList.remove('hide');toast('センサーが使えないため、ゲージで判定します')}},1300)}
+function checkSensorSoon(){setTimeout(()=>{if(G.mode==='sensor'&&performance.now()-motionSeen>1500){if(BUILD.gauge){G.mode='gauge';modeUI();if(G.phase==='aim')$('#gauge').classList.remove('hide');toast('センサーが使えないため、ゲージで判定します')}else toast('この端末ではセンサーが使えないため、石はあまり飛び散りません。スマホで遊んでね')}},1300)}
 
-async function ensureSensor(){if(G.mode==='sensor'){const ok=await enableMotion();if(!ok){G.mode='gauge';toast('センサーが許可されなかったため、ゲージで判定します')}else checkSensorSoon()}modeUI()}
+async function ensureSensor(){if(G.mode==='sensor'){const ok=await enableMotion();if(!ok){if(BUILD.gauge){G.mode='gauge';toast('センサーが許可されなかったため、ゲージで判定します')}else toast('モーションセンサーを許可すると、叩いた強さで石が飛び散ります')}else checkSensorSoon()}modeUI()}
 const fmtT=t=>{const d=new Date(t),z=n=>String(n).padStart(2,'0');return (d.getMonth()+1)+'/'+d.getDate()+' '+z(d.getHours())+':'+z(d.getMinutes())};
 function autosave(){if(!SV)return;SV.t=Date.now();LS.set(SLOT_KEYS[0],SV)}
 function addExp(n){let ups=0;SV.exp+=n;while(SV.lv<99&&SV.exp>=needExp(SV.lv)){SV.exp-=needExp(SV.lv);SV.lv++;ups++}return ups}
@@ -870,6 +870,8 @@ async function makeShot(res,b,w,rk,t){try{const W=1200,H=630,c=cv(W,H),x=c.getCo
     const url=c.toDataURL('image/png');$('#shot').src=url;const bl=await new Promise(r=>{try{c.toBlob(r,'image/png')}catch(e){r(null)}});G.shareFile=bl?new File([bl],'kakusan-reversi.png',{type:'image/png'}):null}catch(e){G.shareFile=null}}
 $('#shareX').addEventListener('click',e=>{const f=G.shareFile;if(f&&navigator.canShare&&navigator.share){try{if(navigator.canShare({files:[f]})){e.preventDefault();navigator.share({files:[f],text:G.shareText+GAME_URL}).catch(()=>{})}}catch(err){}}});
 
+/* ---------- gauge availability ---------- */
+if(!BUILD.gauge){G.mode='sensor';['#modeL','#modeSeg'].forEach(q=>$(q).classList.add('hide'))}
 /* ---------- debug ---------- */
 if(BUILD.debug){$('#dbgMap').classList.remove('hide');$('#dbgPause').classList.remove('hide');
   $('#dbgMap').addEventListener('click',e=>{const d=e.target.dataset.d;if(!d||!SV)return;if(d==='unlock')SV.clear=STAGES.length;if(d==='lv')SV.lv=Math.min(99,SV.lv+5);if(d==='reset')Object.assign(SV,NEWSAVE());autosave();renderMap();toast('DEBUG: '+e.target.textContent)});
