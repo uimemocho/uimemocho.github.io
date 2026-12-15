@@ -400,6 +400,8 @@ summary img,.locked{width:48px;height:48px;border-radius:8px}
 .dbgGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .dbgGrid.calls{grid-template-columns:repeat(5,1fr)}
 .dbg .answer{color:var(--ice);margin:6px 0}
+#back .portrait{display:block;position:absolute;width:max(64vw,100vh);height:auto;top:44%;transform:translateY(-44%);left:0;pointer-events:none}
+@media(max-aspect-ratio:10/9){#back .portrait{width:max(100%,66vh);top:0;left:50%;transform:translateX(-50%)}}
 </style>
 </head>
 <body>
@@ -1348,7 +1350,98 @@ function status(time,home=false){
  button('debug',debugBack?'DBG ●':'DBG','debugBtn'+(debugBack?' active':''),'デバッグ')+button('sound',icon(prefs.mute?'mute':'sound',21),'icon-btn',prefs.mute?'音をオンにする':'音をオフにする')+
  (home?'':button('pause',icon('pause',18),'icon-btn','一時停止'));
 }
+function ghostPortrait(c,img,eye){
+ const ctx=c.getContext('2d',{willReadFrequently:true});
+ c.width=c.height=506;
+ ctx.drawImage(img,0,0,506,506);
+ const eyeBuf=document.createElement('canvas');eyeBuf.width=100;eyeBuf.height=84;
+ const ec=eyeBuf.getContext('2d');ec.drawImage(eye,898,111,460,387,0,0,100,84);
+ const tex=ec.getImageData(0,0,100,84).data,patch=ctx.createImageData(100,84);
+ const src=ctx.getImageData(0,0,506,506).data;
+ const jaw=ctx.createImageData(256,212),dst=jaw.data;
+ const sat=x=>Math.max(0,Math.min(1,x)),sm=x=>(x=sat(x),x*x*(3-2*x));
+ const windowAt=(t,a,b,d,e)=>sm((t-a)/(b-a))*sm((e-t)/(e-d));
+ const shapes=[];
+ for(let y=246;y<458;y++)for(let x=160;x<416;x++){
+  const u=x-299,v=y-329,el=u/106,mask=sm((117-Math.abs(u))/32)*sm((y-246)/53)*sm((458-y)/48);
+  const edge=348-.075*u-.00385*u*u;
+  const z=Math.sqrt(Math.max(0,1-el*el)),j=sm((y-edge+2)/6)*mask;
+  const corner=Math.exp(-((Math.abs(u)-77)**2/1070+(y-edge+11)**2/1080))*mask;
+  const lip=sm((y-262)/48)*sm((339-y)/20)*z;
+  shapes.push([x,y,corner,j,z,lip,edge]);
+ }
+ return function(t){
+  const w=(...a)=>windowAt(t,...a);
+  const speech=.42*w(.89,1.06,1.18,1.41)+.25*w(1.32,1.46,1.53,1.68)+.62*w(1.59,1.89,1.92,2.23)+.64*w(3.01,3.27,3.35,3.58)+.21*w(3.54,3.7,3.77,3.98);
+  const left=w(1.9,2.9,7.4,9.72),right=w(3.84,4.12,7.31,9.35);
+  const smile=left*.44+right*.56,angle=.069*speech+.045*w(4.15,5.98,6.5,8.8);
+  const jawY=147*Math.sin(angle)-115*(1-Math.cos(angle)),jawZ=115*Math.sin(angle);
+  const shiver=w(5.67,5.72,5.76,5.87)-.55*w(5.86,5.91,5.93,6.04);
+  let k=0;
+  for(let i=0;i<shapes.length;i++){
+   const [x,y,corner,j,z,lip,edge]=shapes[i];
+   const r=x>299?right:left, lift=corner*(r*(x>299?19:13)+shiver*3);
+   const pivot=j*(.29+.71*z),open=jawY*pivot;
+   const sx=x-Math.sign(x-299)*lift*.57+pivot*((x-299)*jawZ/360-1.9*speech);
+   const sy=y+lift+lip*smile*3.1-open;
+   const ix=sx|0,iy=sy|0,p=(iy*506+ix)*4,a=sx-ix,b=sy-iy;
+   const gap=sm((y+lift-edge+4)/7)*sm((edge+open-y-lift+3)/6)*sm(open/2)*z;
+   const light=1+lip*.31*smile-corner*r*.22-pivot*angle*1.85;
+   for(let ch=0;ch<3;ch++){
+    const o=p+ch;
+    let val=((src[o]*(1-a)+src[o+4]*a)*(1-b)+(src[o+2024]*(1-a)+src[o+2028]*a)*b)*light;
+    dst[k++]=val*(1-gap)+gap*(ch===0?19:12);
+   }
+   dst[k++]=255;
+  }
+  ctx.putImageData(jaw,160,246);
+  const lid=w(4.75,5.85,6.92,7.085),stare=sm((t-5.86)/.103);
+  const pixels=patch.data;
+  for(let y=0;y<84;y++)for(let x=0;x<100;x++){
+   const u=x-50,v=y-42+.09*u,idx=(100*y+x)*4,base=((y+139)*506+x+170)*4;
+   const d=Math.sqrt((u*u/1460)+(v*v/510));
+   const alpha=sm((1-d)*1.95)*sm((lid*15-Math.abs(v)+3)/9)*sm(lid*2);
+   const ix=x+Math.round(8*(1-stare)*sm((33-Math.abs(u))/19));
+   const k=4*(y*100+ix),r=tex[k],g=tex[k+1],b=tex[k+2];
+   const m=alpha*(.47+.32*stare)*(.74+.26*sm(src[base]/24));
+   for(let ch=0;ch<3;ch++)pixels[idx+ch]=src[base+ch]*(1-m)+m*(ch===0?.32*r+.68*g:ch===1?g:b);
+   pixels[idx+3]=255
+  }
+  ctx.putImageData(patch,170,139);
+  ctx.lineWidth=.9;
+  for(let h=0;h<32;h++){
+   let x=181+(h*37%75),d=smile*Math.sin(h*2.1)*3;
+   ctx.beginPath();ctx.moveTo(x+13,140);ctx.quadraticCurveTo(x-12+d,175,x+(h%5-2)*7,221);
+   ctx.strokeStyle='rgba(10,13,14,'+(.45*lid)+')';ctx.stroke()
+  }
+ }
+}
+let stopPortrait=()=>{};
+function playPortrait(){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const img=new Image(),eye=new Image(),c=document.createElement('canvas');
+ let active=true,timer;
+ stopPortrait=()=>{active=false;clearTimeout(timer);c.remove()};
+ img.onload=eye.onload=()=>{
+  if(!img.naturalWidth||!eye.naturalWidth||c.isConnected)return;
+  if(!active)return;
+  c.className='portrait';c.setAttribute('aria-hidden','true');
+  const paint=ghostPortrait(c,img,eye);$('back').appendChild(c);
+  const start=performance.now();
+  function tick(){
+   if(!active)return;
+   const t=(performance.now()-start)/1000;
+   if(t>=9.8){stopPortrait();return}
+   if(!document.hidden)paint(t);
+   timer=setTimeout(tick,45)
+  }
+  tick()
+ };
+ img.src=art[9];eye.src=art[12]
+}
+
 function background(pic,mode){
+ stopPortrait();
  game.className=mode+(state?.danger?' haunted':'');
  $('back').style.backgroundImage='url('+art[pic]+')';
 }
@@ -1508,7 +1601,7 @@ function prepareShare(g){
 }
 function endingView(g){
  const e=ENDINGS[g.ending],perfect=correct(g)===9;
- background(e.pic,'story ending '+(g.ending>=4?'dawn':'death'));status('03:00',true);
+ background(e.pic,'story ending '+(g.ending>=4?'dawn':'death'));status('03:00',true);if(g.ending===0)playPortrait();
  stage.innerHTML='<main class="frame narrative"><div class="endLabel">'+(g.hard?'裏回線':'通常回線')+'　／　END '+pad(g.ending+1)+' <small>of 07</small></div>'+
  '<div class="endCopy"><h2>'+e.title+'</h2><p>'+e.body+'</p>'+
  '<div class="report">正解 <b>'+correct(g)+' / '+g.answers.length+'</b><span></span>最長連続 <b>'+g.longest+'</b><span></span>結末 <b>'+prefs.ends.length+' / 7</b></div>'+
