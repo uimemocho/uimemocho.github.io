@@ -373,6 +373,33 @@ summary img,.locked{width:48px;height:48px;border-radius:8px}
  15.5%,16.7%{text-shadow:3px 0 #e4142f,-2px 0 #01a1a2;transform:translateX(1px)}
  16%{text-shadow:-2px 0 #e71324;transform:translateX(-1px)}
 }
+
+.endActions{width:100%;max-width:385px;margin-inline:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.endActions .row-action{margin:0}
+.endActions .tools{grid-column:1/-1;margin-top:2px}
+.endActions .major{padding:8px 4px;gap:6px;font-size:clamp(13px,4vw,16px);letter-spacing:.04em}
+.endActions a.major{display:flex;align-items:center;justify-content:center;text-decoration:none;background:#09090bed;border-color:#ffffff70;box-shadow:none}
+
+.shareBox{display:grid;gap:10px;text-align:center;font-size:14px}
+.shareBox img{display:block;width:100%;max-height:32vh;object-fit:contain;-webkit-touch-callout:default}
+.shareBox textarea{width:100%;font:16px/1.45 var(--phone);color:#f4eeee;background:#080809;border:1px solid #fff3;border-radius:10px;padding:10px;resize:none;user-select:text;-webkit-user-select:text}
+.shareBox a,.shareBox button{display:flex;align-items:center;justify-content:center;color:white;min-height:44px;border:1px solid #fff4;border-radius:24px;text-decoration:none}
+.shareBox .sendCard{background:#c31627;font-weight:bold}
+.shareBox [hidden]{display:none}
+.sharePair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.shareBox small{color:#ded3cd;font-size:13px}
+.endActions .shareOpen{background:#080809ec;border-color:#fff6;box-shadow:none}
+
+.debugBtn{pointer-events:auto;background:#101014d9;border:1px solid #ffffff66;border-radius:18px;min-width:46px;height:34px;font:600 12px monospace}
+.debugBtn.active{color:#100b09;background:#ffbc71}
+@media(max-width:380px){#status .devices{display:none}}
+.dbg{font-size:14px;color:#d9d5d4}
+.dbg h3{margin:16px 0 6px}
+.dbg button{background:#ffffff0d;border:1px solid #ffffff30;border-radius:11px;min-height:44px;padding:6px 4px;font-size:14px}
+.dbg .accent{border-color:#ffaa68aa;color:#ffbf89;width:100%;margin-bottom:9px}
+.dbgGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.dbgGrid.calls{grid-template-columns:repeat(5,1fr)}
+.dbg .answer{color:var(--ice);margin:6px 0}
 </style>
 </head>
 <body>
@@ -1282,8 +1309,9 @@ function wave(len=47){
  let bars='';for(let i=0;i<len;i++){let h=Math.round(2+Math.pow(.5+.5*Math.sin(i*7.48+4),1.8)*(8+20*(.52+.48*Math.cos(i*.63))));bars+='<i style="--wave:'+h+'px;--wait:'+(-i%13*.14)+'s"></i>'}
  return '<span class="wave" aria-hidden="true">'+bars+'</span>'
 }
+let shareLogo;
 function filmLogo(){
- const can=$('mark'),ctx=can.getContext('2d',{willReadFrequently:true}),W=1360,H=456;can.width=W;can.height=H;
+ const can=$('mark'),ctx=can.getContext('2d',{willReadFrequently:true}),W=1360,H=456;can.width=W;can.height=H;shareLogo=can;
  let seed=737;
  const rng=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
  ctx.fillStyle='#fff';ctx.strokeStyle='#fff';ctx.lineWidth=9;
@@ -1317,7 +1345,7 @@ function filmLogo(){
 }
 function status(time,home=false){
  bar.innerHTML='<div class="clock">'+time+icon('moon',16)+'</div><div class="devices">'+icon('signal',18)+icon('battery',26)+'</div>'+
- button('sound',icon(prefs.mute?'mute':'sound',21),'icon-btn',prefs.mute?'音をオンにする':'音をオフにする')+
+ button('debug',debugBack?'DBG ●':'DBG','debugBtn'+(debugBack?' active':''),'デバッグ')+button('sound',icon(prefs.mute?'mute':'sound',21),'icon-btn',prefs.mute?'音をオンにする':'音をオフにする')+
  (home?'':button('pause',icon('pause',18),'icon-btn','一時停止'));
 }
 function background(pic,mode){
@@ -1416,6 +1444,68 @@ function lastView(g){
  '<div class="finalWords">'+wave()+'<p class="said">「お姉ちゃん。<br>　そこに、いるの？」</p><p class="telling">'+(g.hard?'私が取れば、三年前の私には届かない。':'ひと言でも返せば、また繋がってしまう。<br>それでも、声を聞かせてあげたい。')+'</p></div>'+
  '<div class="decision"><div class="dock pair">'+circle('no','phone','見送る','decline',35)+circle('yes','phone','声を返す','green',35)+'</div></div></main>';
 }
+function shareText(g){
+ const url=/^https?:$/.test(location.protocol)?location.origin+location.pathname:'https://uimemocho.github.io/apps/shinya-chakushin-test/';
+ const message=(debugBack?'【テスト】':'')+'『深夜着信』'+(g.hard?'裏回線':'通常回線')+'　END '+pad(g.ending+1)+' / 07\n正解 '+correct(g)+' / '+g.answers.length+'　最長連続正解 '+g.longest+'回\n\n'+(g.danger>=3?'出てはいけない電話に、3回出た。':g.saved<4?'あの電話、出ればよかった。':'最後の着信、あなたなら出ますか？')+'\n#深夜着信\n'+url;
+ return message;
+}
+function shareLink(g){return button('share','<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M18.9 2H22l-7.4 8.5L23.3 22h-6.8l-5.4-7-6.2 7H1.7l7.9-9L1.2 2h7l4.9 6.5zM17.4 20h2L7.2 3.9H5.1z"/></svg>で投稿','major shareOpen','Xで投稿')}
+function resultCard(g,img){
+ const canvas=document.createElement('canvas');canvas.width=1200;canvas.height=675;
+ const c=canvas.getContext('2d');
+ c.fillStyle='#08070a';c.fillRect(0,0,1200,675);
+ if(img){
+  const z=Math.max(760/img.width,675/img.height),w=img.width*z,h=img.height*z;
+  c.drawImage(img,823-w/2,(675-h)*.33,w,h);
+ }
+ const grad=c.createLinearGradient(420,0,1100,0);
+ grad.addColorStop(0,'#08070a');grad.addColorStop(.51,'#08070a6b');grad.addColorStop(1,'#08070a13');
+ c.fillStyle=grad;c.fillRect(420,0,780,675);
+ const shade=c.createLinearGradient(0,400,0,675);shade.addColorStop(0,'#08070a00');shade.addColorStop(1,'#08070ae8');
+ c.fillStyle=shade;c.fillRect(0,400,1200,275);
+ c.drawImage(shareLogo,62,90,500,168);
+ function label(t,x,y,size,color='#f8f1ec'){c.fillStyle=color;c.font='600 '+size+'px "Hiragino Sans",sans-serif';c.fillText(t,x,y)}
+ label('●   M I D N I G H T    C A L L',78,73,24,'#ff5157');
+ label((g.hard?'裏回線':'通常回線')+'    /    03:00',78,321,30);
+ label('END '+pad(g.ending+1),73,435,98);label('/ 07',466,433,42,'#e7aba9');
+ for(let x=78;x<1122;x+=6){
+  let h=2+Math.pow(Math.abs(Math.sin(x*.021)*Math.sin(x*.131)),3)*48;
+  c.fillStyle=x<78+1044*correct(g)/9?'#fc444c':'#ae999a99';c.fillRect(x,506-h/2,3,h)
+ }
+ label('正解  '+correct(g)+' / '+g.answers.length+'      最長連続正解  '+g.longest+' 回',78,604,34);
+ c.textAlign='right';label('uimemocho',1122,602,26,'#e2d6d6');
+ return canvas;
+}
+function prepareShare(g){
+ const box=sheet.querySelector('.shareBox'),hint=box.querySelector('small'),send=box.querySelector('.sendCard'),txt=box.querySelector('textarea'),save=box.querySelector('[download]');
+ const text=txt.value=shareText(g);
+ box.querySelector('.plainPost').href='https://twitter.com/intent/tweet?text='+encodeURIComponent(text);
+ box.querySelector('.copyPost').onclick=async()=>{
+  try{await navigator.clipboard.writeText(text);hint.textContent='投稿文をコピーしました。'}
+  catch{txt.focus();txt.select();txt.setSelectionRange(0,text.length);hint.textContent='選択した投稿文をコピーしてください。'}
+ };
+ const pic=new Image();
+ function ready(){
+  if(!box.isConnected)return;
+  try{
+   const canvas=resultCard(g,pic.width?pic:null);
+   const src=canvas.toDataURL('image/jpeg',.91);
+   box.querySelector('img').src=save.href=src;save.hidden=false;
+   hint.textContent='画像を保存して、Xの投稿画面で添付してください。';
+   const bytes=Uint8Array.from(atob(src.split(',')[1]),ch=>ch.charCodeAt(0));
+   const file=new File([bytes],save.download,{type:'image/jpeg'});
+   const files=[file];
+   if(navigator.share&&navigator.canShare?.({files})){
+    send.hidden=false;hint.textContent='共有先でXを選択。投稿文が入らない場合はコピーして貼り付けてください。';
+    send.onclick=async()=>{
+     try{await navigator.share({files,text})}
+     catch(e){if(e.name!=='AbortError')hint.textContent='画像を保存し、Xの投稿画面から添付してください。'}
+    };
+   }
+  }catch{hint.textContent='画像共有を利用できません。投稿文のみでXを開けます。'}
+ }
+ pic.onload=pic.onerror=ready;pic.src=art[ENDINGS[g.ending].pic];
+}
 function endingView(g){
  const e=ENDINGS[g.ending],perfect=correct(g)===9;
  background(e.pic,'story ending '+(g.ending>=4?'dawn':'death'));status('03:00',true);
@@ -1423,7 +1513,7 @@ function endingView(g){
  '<div class="endCopy"><h2>'+e.title+'</h2><p>'+e.body+'</p>'+
  '<div class="report">正解 <b>'+correct(g)+' / '+g.answers.length+'</b><span></span>最長連続 <b>'+g.longest+'</b><span></span>結末 <b>'+prefs.ends.length+' / 7</b></div>'+
  (g.unlockedNow?'<div class="unlock">'+icon('track',18)+'裏回線を解放しました</div>':perfect?'<div class="unlock">すべての声を見抜いた</div>':'')+'</div>'+
- '<div class="endActions">'+simpleAct('again','もう一度','redo')+'<div class="tools">'+button('home','タイトル')+button('memo','通話履歴')+button('archive','着信記録')+'</div></div></main>';
+ '<div class="endActions">'+simpleAct('again','もう一度','redo')+shareLink(g)+'<div class="tools">'+button('home','タイトル')+button('memo','通話履歴')+button('archive','着信記録')+'</div></div></main>';
 }
 
 const saveKey='midnight-call-1';
@@ -1435,7 +1525,8 @@ try{
   if(data.run&&data.run.queue?.length===9&&data.run.phase!=='end')state=data.run;
  }
 }catch{}
-const persist=()=>{try{localStorage.setItem(saveKey,JSON.stringify({prefs,run:state?.phase==='end'?null:state}))}catch{}};
+let debugBack=null;
+const persist=()=>{if(debugBack)return;try{localStorage.setItem(saveKey,JSON.stringify({prefs,run:state?.phase==='end'?null:state}))}catch{}};
 let onTitle=true,showing='',lastTrigger=0,lastX=-100,lastY=-100;
 function record(){
  if(state.recorded)return;
@@ -1503,7 +1594,20 @@ function pop(name){
  Sound.cut();Sound.music(false);Sound.fx('tap');
  let body='',label='';
  const g=state;
- if(name==='help'){
+ if(name==='share'){
+  label='Xで投稿';
+  body='<div class="shareBox"><img alt="深夜着信のプレイ結果"><button type="button" class="sendCard" hidden>画像付きで共有</button><small role="status">画像を作成中…</small><textarea aria-label="投稿文" rows="4" readonly></textarea><div class="sharePair"><a download="midnight-call-'+pad(g.ending+1)+'.jpg" hidden>画像を保存</a><button type="button" class="copyPost">投稿文をコピー</button></div><a class="plainPost" target="_blank" rel="noopener noreferrer">文章だけでXを開く</a></div>';
+ }
+ if(name==='debug'){
+  label='デバッグ';
+  const q=!onTitle&&g?.phase==='ring'?g.queue[g.answers.length]:null;
+  body='<div class="dbg">'+(debugBack?button('dbg-exit','テスト終了・元の画面に戻る','accent'):'')+
+   '<p>ジャンプ後は保存されません。オレンジの DBG から元の画面に戻れます。</p>'+
+   (q?'<p class="answer">正解は'+(q.real?'応答':'無視')+' ／ '+q.why+'</p>':'')+
+   '<h3>新しい夜</h3><div class="dbgGrid">'+button('dbg-normal','通常回線')+button('dbg-hard','裏回線')+'</div>'+
+   '<h3>着信へ移動 ／ 直前まで全問正解</h3><div class="dbgGrid calls">'+Array.from({length:9},(_,i)=>button('dbg-call'+i,pad(i+1))).join('')+button('dbg-call9','最後')+'</div>'+
+   '<h3>リザルト</h3><div class="dbgGrid">'+ENDINGS.map((e,i)=>button('dbg-end'+i,pad(i+1)+'　'+e.title)).join('')+'</div></div>';
+ }else if(name==='help'){
   label='遊び方';
   body='<div class="manual"><p class="lead">午前２時。消えた妹・澪を<br>団地の５階から連れ戻す。</p><div class="rule">'+icon('phone',24)+'<div><b>本物なら、出る</b><p>澪が一階ぶん下りられます。午前３時までに１階へ。</p></div></div>'+
   '<div class="rule danger">'+icon('phone',24)+'<div><b>偽物なら、無視する</b><p>話に矛盾があれば偽物。偽物に３回出ると、あなたの部屋に辿り着きます。</p></div></div>'+
@@ -1545,14 +1649,47 @@ function pop(name){
  }
  sheet.innerHTML='<section class="inner"><div class="sheethead"><h2 id="sheetName">'+label+'</h2>'+button('close',icon('close',23),'icon-btn','閉じる')+'</div><div class="sheetbody">'+body+'</div></section>';
  if(!sheet.open)sheet.showModal();
- sheet.querySelector('.sheetbody').scrollTop=0;
+ sheet.querySelector('.sheetbody').scrollTop=0;if(name==='share')prepareShare(g);
 }
 function dismiss(sound=true){
  if(sheet.open)sheet.close();
  showing='';if(sound)resumeCall();
 }
+function debugJump(action){
+ dismiss(false);
+ if(action==='exit'){
+  const back=debugBack;
+  if(!back)return;
+  debugBack=null;state=back.state;prefs=back.prefs;Sound.toggle(prefs.mute);
+  if(back.onTitle)showTitle();else render();
+  return;
+ }
+ if(!debugBack){
+  debugBack={state,prefs,onTitle};
+  prefs={...prefs,ends:[...prefs.ends],unlocked:true};
+  state=state&&JSON.parse(JSON.stringify(state));
+ }
+ if(action==='hard'||action==='normal'){prefs.hard=action==='hard';begin();return}
+ const end=action.startsWith('end')?Number(action.slice(3)):null;
+ const n=end===null?Number(action.slice(4)):9;
+ const g=end===null&&state?state:makeRun(end===6||end!==5&&(state?.hard??prefs.hard));
+ Object.assign(g,{answers:[],saved:0,danger:0,chain:0,longest:0,choice:null,ending:null,recorded:false,unlockedNow:false});
+ for(const q of g.queue.slice(0,n)){
+  g.phase='ring';
+  step(g,end===0?true:end===1?false:q.real||((end===2||end===4)&&!g.danger));
+  if(g.danger>=3)break;
+ }
+ if(end!==null&&end>=2)g.choice=end===2||end===3;
+ advance(g);
+ if(g.phase==='reveal')advance(g);
+ if(n<9)g.phase='ring';
+ state=g;prefs.hard=g.hard;render();
+}
 function act(id){
  if(!prefs.mute)Sound.boot();
+ if(id==='share'){pop(id);return}
+ if(id==='debug'){pop(id);return}
+ if(id.startsWith('dbg-')){debugJump(id.slice(4));return}
  if(['help','memo','archive','pause','restart'].includes(id)){pop(id);return}
  if(id==='close'){dismiss();return}
  if(sheet.open)dismiss(false);
