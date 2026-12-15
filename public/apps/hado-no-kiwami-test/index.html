@@ -179,15 +179,22 @@ html,body{height:100%;background:var(--bg);color:#fff;overflow:hidden;font-famil
 
 <style>
 #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none}
-#dbg{position:fixed;left:8px;bottom:8px;display:flex;gap:6px;flex-wrap:wrap;z-index:9}
-#dbg button{pointer-events:auto;font:700 11px sans-serif;padding:6px 8px;border-radius:6px;border:0;background:#ff2d55;color:#fff}
+#dbg{position:fixed;left:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:30;font:700 11px/1.4 ui-monospace,monospace;color:#fff}
+#dbg button{pointer-events:auto;font:700 11px sans-serif;padding:7px 9px;border-radius:6px;border:0;background:#ff2d55;color:#fff;min-height:30px}
+#dbg button.off{background:#3a3f4d}
+#dbgT{opacity:.9}
+#dbgP{display:none;position:fixed;left:8px;top:calc(70px + env(safe-area-inset-top));width:min(92vw,330px);max-height:58vh;overflow:auto;padding:10px;border-radius:10px;background:rgba(10,12,20,.85);pointer-events:auto}
+#dbg.open #dbgP{display:block}
+#dbgP .g{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}
+#dbgP h4{font:700 10px sans-serif;opacity:.6;margin-top:6px}
+#dbgS{white-space:pre;font-size:10.5px;line-height:1.45;color:#9fffc9;margin-top:6px}
 #load{position:fixed;inset:0;display:grid;place-items:center;font:700 14px 'Zen Kaku Gothic New';opacity:.7}
 </style>
 <div id="flash"></div>
 <div id="kiwami" class="dg sh">極</div>
 <div id="shout"><div class="s dg"></div><div class="c dg">超波動</div></div>
 <div id="load">読み込み中</div>
-<div id="dbg" hidden></div>
+<div id="dbg" hidden><div id="dbgP"></div><button id="dbgT">DEBUG</button></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
@@ -533,7 +540,7 @@ addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&state==='charge'&
 let chT=0,kWin=false,kStep=0,wasWin=false;
 function chargeAt(t){kWin=false;if(t<1.4)return t/1.4;if(t<3.2)return 1+(t-1.4)/1.8;let u=t-3.2;for(let cyc=0;cyc<40;cyc++){const w=Math.max(.22,.42-cyc*.05);if(u<w){kWin=true;return 2}u-=w;if(u<.45)return 2-.6*Math.sin(u/.45*Math.PI*.5);u-=.45;if(u<.95)return 1.4+.6*(1-Math.cos(u/.95*Math.PI))/2;u-=.95}return 1.4}
 
-function fire(t){if(state!=='charge')return;kiwami=kWin;humStop();playVoice(c>=1.97||kWin?2:c>=1?1:0);thrust=t;thrustArmed=false;const ck=c;superW=kiwami&&t>=.7;P=90*ck*ck*(.25+.75*t)*(superW?1.3:kiwami?1.1:1);if(DEBUG&&dbgMax){P=9999;superW=true}state='fly';T0=performance.now();zt=0;Z[zi]._t=0;beamL=0;speed=0;ui('hud');
+function fire(t){if(state!=='charge')return;if(DEBUG&&dbgThrust>=0)t=dbgThrust;if(DEBUG&&dbgKiwami){c=2;kWin=true}kiwami=kWin;humStop();playVoice(c>=1.97||kWin?2:c>=1?1:0);thrust=t;thrustArmed=false;const ck=c;superW=kiwami&&t>=.7;P=90*ck*ck*(.25+.75*t)*(superW?1.3:kiwami?1.1:1);if(DEBUG)lastFireInfo='気'+Math.round(ck*100)+'% 突き'+Math.round(t*100)+'% '+(superW?'超波動':kiwami?'極':'通常')+' P'+(P|0);if(DEBUG&&dbgMax){P=9999;superW=true}state='fly';T0=performance.now();zt=0;Z[zi]._t=0;beamL=0;speed=0;ui('hud');
  if(kiwami){$('#kiwami').classList.add('on');setTimeout(()=>$('#kiwami').classList.remove('on'),700)}
  shout(kiwami||c>=1.97?'波動の極み！！！':c>=1?pick(['はぁっ！！','はぁッ！！']):'はっ！',superW,false);musChoir=superW;musLvl=2;
  slBurst=1;
@@ -570,13 +577,26 @@ $('#bSet').addEventListener('click',()=>{sfxClick();$('#set').hidden=false;syncS
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>{sfxClick();b.closest('.modal').hidden=true}));
 function syncSeg(){document.querySelectorAll('.seg').forEach(s=>{const k=s.dataset.k;s.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===cfg[k]))})}
 document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{const k=b.parentNode.dataset.k;cfg[k]=b.dataset.v;store.set('cfg',cfg);syncSeg();if(k==='snd'&&b.dataset.v==='0'){musEnd(false);roarStop();humStop()}sfxClick()}));
-let dbgZone=0,dbgMax=false;
-if(DEBUG){const d=$('#dbg');d.hidden=false;d.innerHTML='<button id="dM">全開:OFF</button>'+Z.map((z,i)=>'<button data-z="'+i+'">'+z.name+'</button>').join('');$('#dM').onclick=()=>{dbgMax=!dbgMax;$('#dM').textContent='全開:'+(dbgMax?'ON':'OFF')};d.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>{dbgZone=+b.dataset.z;reset()})}
+let dbgZone=0,dbgMax=false,dbgKiwami=false,dbgThrust=-1,dbgSpd=1,dbgSens=true,lastFireInfo='-';
+if(DEBUG){const d=$('#dbg');d.hidden=false;const P_=$('#dbgP');
+ const tg=(id,lab,get)=>'<button id="'+id+'" class="'+(get()?'':'off')+'">'+lab+'</button>';
+ const draw=()=>{P_.innerHTML='<h4>開始域（押すとリセット）</h4><div class="g">'+Z.map((z,i)=>'<button data-z="'+i+'" class="'+(dbgZone===i?'':'off')+'">'+z.name+'</button>').join('')+'</div>'
+  +'<h4>強さ</h4><div class="g">'+tg('dM','全開（全関門突破・超波動）',()=>dbgMax)+tg('dK','常に極',()=>dbgKiwami)+'</div>'
+  +'<h4>突きの強さを固定</h4><div class="g">'+[-1,.3,.6,.8,1].map(v=>'<button data-t="'+v+'" class="'+(dbgThrust===v?'':'off')+'">'+(v<0?'センサー':Math.round(v*100)+'%')+'</button>').join('')+'</div>'
+  +'<h4>ゲーム速度</h4><div class="g">'+[.25,.5,1,2].map(v=>'<button data-s="'+v+'" class="'+(dbgSpd===v?'':'off')+'">×'+v+'</button>').join('')+'</div>'
+  +'<h4>その他</h4><div class="g">'+tg('dS','センサー値表示',()=>dbgSens)+'<button id="dF">今すぐ発射</button><button id="dR">自己ベスト消去</button></div><div id="dbgS"></div>';
+  P_.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>{dbgZone=+b.dataset.z;if(state!=='title'){reset();toCharge()}else reset();draw()});
+  P_.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{dbgThrust=+b.dataset.t;draw()});
+  P_.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{dbgSpd=+b.dataset.s;draw()});
+  $('#dM').onclick=()=>{dbgMax=!dbgMax;draw()};$('#dK').onclick=()=>{dbgKiwami=!dbgKiwami;draw()};$('#dS').onclick=()=>{dbgSens=!dbgSens;draw()};
+  $('#dF').onclick=()=>{if(state==='charge'){au();fire(dbgThrust>=0?dbgThrust:.8)}};$('#dR').onclick=()=>{store.set('best',0);showBest()}};
+ draw();$('#dbgT').onclick=()=>d.classList.toggle('open');
+ setInterval(()=>{if(!dbgSens||!d.classList.contains('open'))return;const g=gLP;$('#dbgS').textContent='gyro '+(gyroOK?'OK':'なし')+'  使用:'+(useGyro()?'ジャイロ':'タップ')+'\n重力z '+(g.ok?g.z.toFixed(1):'-')+'  寝かせ:'+(performance.now()-flatT<600?'はい':'いいえ')+'\n突き検知 '+(thrustAt?'検知中':'-')+'  peak '+accPeak.toFixed(1)+'\n気 '+Math.round(c*100)+'%  極窓:'+(kWin?'ON':'-')+'\n直前の発射 '+lastFireInfo+'\n状態 '+state+'  域 '+zi+'  P '+(P|0)},150)}
 
 /* ---------- loop ---------- */
 let last=performance.now(),time=0,frameN=0;
 const camPos=new V3(6,6,16),camLook=new V3(0,3,-30),_cl=new V3();
-function frame(now){requestAnimationFrame(frame);let dt=Math.min(.05,(now-last)/1000);last=now;if(hitStop>0){hitStop-=dt;dt*=.06}time+=dt;
+function frame(now){requestAnimationFrame(frame);let dt=Math.min(.05,(now-last)/1000);last=now;if(DEBUG)dt*=dbgSpd;if(hitStop>0){hitStop-=dt;dt*=.06}time+=dt;
  const z=Z[zi];let dz=0;
  /* charge */
  if(state==='charge'){chT+=dt;c=chargeAt(chT);humSet(c);
