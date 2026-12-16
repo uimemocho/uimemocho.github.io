@@ -542,6 +542,10 @@ function step(g,answer){
  if(answer)q.real?g.saved++:g.danger++;
  g.chain=ok?g.chain+1:0;
  g.longest=Math.max(g.longest,g.chain);
+ if(g.danger>=3){
+   advance(g);
+   return;
+ }
  g.phase='feedback';
 }
 function correct(g){return g.answers.reduce((n,a,i)=>n+Number(g.queue[i].real===a),0)}
@@ -1874,7 +1878,11 @@ function act(id){
  if(id==='mode'){prefs.hard=!prefs.hard;Sound.fx('click');persist();title();return}
  if(id==='home'){showTitle();return}
  if(id==='start'||id==='again'){begin();return}
- if(id==='resume'){render();return}
+ if(id==='resume'){
+   // Older saves may still be on the third false call's feedback screen.
+   if(state.phase==='feedback'&&state.danger>=3)advance(state);
+   render();return
+ }
  if(id==='replay'){
    Sound.cut();currentSound(true);
    const hits=stage.querySelector('.hits');
