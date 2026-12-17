@@ -573,7 +573,7 @@ const AUDIO_BANK={"door02": "SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU5LjI3LjEwMAAAAAA
 const Sound=(()=>{
  let ctx,master,bed,bus,roomVerb,stairVerb,roomSend,stairSend,whiteBuf,pinkBuf;
  let bgmSrc=null,bgmGain,bgmFilt,rainGain,humGain,subGain;
- let ring=null,ambTimer=null,hbTimer=null,muted=false,active=false,bgmStarted=false;
+ let ambTimer=null,hbTimer=null,muted=false,active=false,bgmStarted=false;
  const decoded={},decoding={},timers=new Set();
  const synth=window.speechSynthesis;
 
@@ -850,7 +850,6 @@ const Sound=(()=>{
  function cancelVoice(){try{if(synth?.speaking||synth?.pending)synth.cancel()}catch{}}
 
  function cut(){
-   clearInterval(ring);ring=null;
    clearTimers();
    cancelVoice();
    if(!ctx)return;
@@ -970,9 +969,8 @@ const Sound=(()=>{
  }
 
  // Physical hollow wooden/glass door knuckle knock with stairwell reflection & human jitter
- function knock(n){
+ function knock(n,t){
    if(!ctx||muted)return;
-   const t=ctx.currentTime;
    const side=Math.random()<.5?-.32:.32;
    for(let i=0;i<n;i++){
      const jitter=(Math.random()-.5)*.022;
@@ -1014,12 +1012,11 @@ const Sound=(()=>{
    const modG=ctx.createGain();modG.gain.value=.038;
    const g=ctx.createGain();
    g.gain.setValueAtTime(.0001,at);
-   g.gain.linearRampToValueAtTime(.072,at+.02);
-   g.gain.setValueAtTime(.068,at+dur-.04);
+   g.gain.linearRampToValueAtTime(.14,at+.02);
+   g.gain.setValueAtTime(.13,at+dur-.04);
    g.gain.exponentialRampToValueAtTime(.0001,at+dur);
    mod.connect(modG);modG.connect(g.gain);
    o.connect(g);g.connect(bus);
-   const rv=ctx.createGain();rv.gain.value=.42;g.connect(rv);rv.connect(stairSend);
    o.start(at);mod.start(at);o.stop(at+dur+.02);mod.stop(at+dur+.02);
  }
 
@@ -1029,12 +1026,12 @@ const Sound=(()=>{
    airBurst(at,.018,.22,2600,1400,2,0,false,.001);
    // Pin (E5) -> Pon (C5) with metallic harmonic overtone
    const hit=(f,t,d,v)=>{
-     tone(f,t,d,v,'sine',f,bus,true,.004);
-     tone(f*2.004,t,d*.45,v*.28,'sine',f*2,bus,true,.003);
+     tone(f,t,d,v,'sine',f,bus,false,.004);
+     tone(f*2.004,t,d*.45,v*.28,'sine',f*2,bus,false,.003);
      tone(f*3.01,t,d*.2,v*.1,'sine',f*3,bus,false,.002);
    };
-   hit(659.25,at+.04,.48,.085);
-   hit(523.25,at+.44,.85,.09);
+   hit(659.25,at+.025,.26,.15);
+   hit(523.25,at+.32,.40,.15);
  }
 
  // Realistic metallic key & door-latch rattle (for FALSE[1] "あけて。")
@@ -1146,66 +1143,39 @@ const Sound=(()=>{
    }
  }
 
- function signal(q,once=false){
-   if(!ctx||muted)return;
-   const depth=Math.floor((state?.answers.length||0)/3),last=!q;
+ function signal(q,replay=false){
+   if(!ctx||muted||document.hidden)return;
+   const depth=Math.floor((state?.answers.length||0)/3);
    const danger=state?.danger||0;
-   if(!last&&q.count)knock(q.count);
-   const after=last?.08:(q.count*.36+.22);
+   const now=ctx.currentTime;
+   const ringStart=now+.025;
+   let next=.08;
 
-   function playRing(delay){
-     const t=ctx.currentTime+delay;
-     if(last){
-       jpRingback(t,1.15,9+danger*3);
-       return;
+   // Give the ring its own space before the knock and spoken clue.
+   if(!replay){
+     if(!q||q.who===3){
+       jpRingback(ringStart,.64,q?4*depth:9+danger*3);
+     }else if(q.who===4){
+       intercomChime(ringStart);
+     }else{
+       const base=659.25*(1-depth*.008);
+       tone(base,ringStart,.27,.15,'triangle',base*.996);
+       tone(base*1.334,ringStart+.34,.30,.13,'triangle',base*1.33);
      }
-     if(q.who===4){
-       intercomChime(t);
-       return;
-     }
-     if(q.who===3){
-       // Payphone line crackle + carrier buzz
-       airBurst(t,.45,.16,2200,900,1.6,0,false,.02);
-       jpRingback(t+.08,.72,4*depth);
-       return;
-     }
-     // Realistic smartphone table vibration + restrained modern dark ring chime
-     vibrate(t,.26);
-     vibrate(t+.42,.26);
-     const base=659.25*(1-depth*.008);
-     tone(base,t+.06,.34,.045,'sine',base*.996,bus,true,.005);
-     tone(base*1.334,t+.18,.38,.038,'sine',base*1.33,bus,true,.005);
+     next=.88;
    }
 
-   if(!once)playRing(after);
-
-   // High-tension signal distortion & binaural ear whisper on late calls
-   if(depth>0||danger>0){
-     const t=ctx.currentTime+after;
-     airBurst(t+.25,.24,.06*(depth+danger),3600,950,2.1,(Math.random()-.5)*.6,true,.02);
-     if(depth>=2||danger>=2){
-       closeBreath(t+1.35,Math.random()<.5?-.75:.75,.14,true);
-       whisper(pick(['nee','there','again']),3.8,.52,3);
-     }
+   if(q?.count){
+     knock(q.count,now+next);
+     next+=q.count*.355+.15;
+   }
+   if(!replay&&(depth>0||danger>0)){
+     airBurst(now+next,.095,.035*(depth+danger),3600,950,2.1,0,false,.015);
+     next+=.14;
    }
 
-   const who=last?0:q.who;
-   if(last){
-     playLine('last','phone',after+(once?.05:1.15),0,danger>=2);
-   }else{
-     speak(q.msg,who,'moshi',depth,after+(once?.05:.78));
-   }
-
-   if(!once){
-     ring=setInterval(()=>{
-       if(!document.hidden&&!muted&&!synth?.speaking){
-         playRing(.04);
-         if(depth>=2||last||danger>=2){
-           whisper(pick(['nee','there','again']),1.25,.42,3);
-         }
-       }
-     },last?5200:8400);
-   }
+   if(q)speak(q.msg,q.who,'moshi',depth,next);
+   else playLine('last','phone',next,0,danger>=2);
  }
 
  function fx(kind){
@@ -1733,7 +1703,7 @@ function currentSound(replay=false){
     break
   }
   case 'reveal':case 'notice':Sound.fx('notice');break;
-  case 'last':Sound.signal(null);break;
+  case 'last':Sound.signal(null,replay);break;
   case 'end':
     if(g.ending>=4){Sound.fx('good');Sound.whisper('bye',.55,.82,0)}
     else if(g.ending===1){Sound.fx('glitch');Sound.whisper('help',.42,.92,3)}
