@@ -1005,31 +1005,32 @@ const Sound=(()=>{
    o1.stop(at+dur+.02);o2.stop(at+dur+.02);lfo.stop(at+dur+.02);
  }
 
- // Shared incoming ring: a double-pulsed telephone trill.
- const ringDuration=.86;
+ // Isolated ringtone from the X promo mix. Render once at the original rate.
+ const ringDuration=.954;
+ let promoRing;
  function playRingtone(at){
-   for(const offset of [0,.46]){
-     const start=at+offset,end=start+.40;
-     const carrier=ctx.createOscillator();carrier.frequency.value=440;
-     const harmonic=ctx.createOscillator();harmonic.frequency.value=880;
-     const blend=ctx.createGain();blend.gain.value=.32;
-     const trill=ctx.createOscillator();trill.frequency.value=19;
-     const depth=ctx.createGain();depth.gain.value=.43;
-     const contact=ctx.createGain();contact.gain.value=.57;
-     const envelope=ctx.createGain();
-     envelope.gain.setValueAtTime(.0001,start);
-     envelope.gain.linearRampToValueAtTime(.26,start+.014);
-     envelope.gain.setValueAtTime(.24,end-.046);
-     envelope.gain.exponentialRampToValueAtTime(.0001,end);
-     carrier.connect(contact);harmonic.connect(blend);blend.connect(contact);
-     trill.connect(depth);depth.connect(contact.gain);
-     contact.connect(envelope);envelope.connect(bus);
-     for(const osc of [carrier,harmonic,trill]){
-       osc.start(start);osc.stop(end+.01);
+   if(!promoRing){
+     const rate=48000;
+     promoRing=ctx.createBuffer(1,Math.round(rate*ringDuration),rate);
+     const data=promoRing.getChannelData(0);
+     function note(start,f,d,v,b=0){
+       const offset=Math.round(start*rate);
+       for(let i=0;i<Math.round(d*rate);i++){
+         const t=i/rate;
+         data[offset+i]+=v*Math.sin(2*Math.PI*(f*t+b*t*t/2))*Math.min(110*t,1)*Math.exp(-6*t/d);
+       }
+     }
+     for(const start of [0,.39]){
+       [659,880,988].forEach((f,j)=>{
+         note(start+j*.087,f,.39,.13);
+         note(start+j*.087,f*1.497,.28,.04);
+       });
+       note(start,143,.42,.17,-58);
      }
    }
+   const src=ctx.createBufferSource();
+   src.buffer=promoRing;src.connect(bus);src.start(at);
  }
-
  // Realistic metallic key & door-latch rattle (for FALSE[1] "あけて。")
  function keyRattle(at){
    for(let i=0;i<6;i++){
