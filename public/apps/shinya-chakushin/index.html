@@ -1005,33 +1005,29 @@ const Sound=(()=>{
    o1.stop(at+dur+.02);o2.stop(at+dur+.02);lfo.stop(at+dur+.02);
  }
 
- // Authentic Japanese 400Hz / 16Hz carrier ringback tone (プルルル…)
- function jpRingback(at,dur=1.05,detune=0){
-   const o=ctx.createOscillator();o.type='sine';o.frequency.value=400-detune;
-   const mod=ctx.createOscillator();mod.type='sine';mod.frequency.value=16;
-   const modG=ctx.createGain();modG.gain.value=.038;
-   const g=ctx.createGain();
-   g.gain.setValueAtTime(.0001,at);
-   g.gain.linearRampToValueAtTime(.14,at+.02);
-   g.gain.setValueAtTime(.13,at+dur-.04);
-   g.gain.exponentialRampToValueAtTime(.0001,at+dur);
-   mod.connect(modG);modG.connect(g.gain);
-   o.connect(g);g.connect(bus);
-   o.start(at);mod.start(at);o.stop(at+dur+.02);mod.stop(at+dur+.02);
- }
-
- // Realistic Japanese danchi entrance intercom chime (ピンポーン)
- function intercomChime(at){
-   // Relay click
-   airBurst(at,.018,.22,2600,1400,2,0,false,.001);
-   // Pin (E5) -> Pon (C5) with metallic harmonic overtone
-   const hit=(f,t,d,v)=>{
-     tone(f,t,d,v,'sine',f,bus,false,.004);
-     tone(f*2.004,t,d*.45,v*.28,'sine',f*2,bus,false,.003);
-     tone(f*3.01,t,d*.2,v*.1,'sine',f*3,bus,false,.002);
-   };
-   hit(659.25,at+.025,.26,.15);
-   hit(523.25,at+.32,.40,.15);
+ // Shared incoming ring: a double-pulsed telephone trill.
+ const ringDuration=.86;
+ function playRingtone(at){
+   for(const offset of [0,.46]){
+     const start=at+offset,end=start+.40;
+     const carrier=ctx.createOscillator();carrier.frequency.value=440;
+     const harmonic=ctx.createOscillator();harmonic.frequency.value=880;
+     const blend=ctx.createGain();blend.gain.value=.32;
+     const trill=ctx.createOscillator();trill.frequency.value=19;
+     const depth=ctx.createGain();depth.gain.value=.43;
+     const contact=ctx.createGain();contact.gain.value=.57;
+     const envelope=ctx.createGain();
+     envelope.gain.setValueAtTime(.0001,start);
+     envelope.gain.linearRampToValueAtTime(.26,start+.014);
+     envelope.gain.setValueAtTime(.24,end-.046);
+     envelope.gain.exponentialRampToValueAtTime(.0001,end);
+     carrier.connect(contact);harmonic.connect(blend);blend.connect(contact);
+     trill.connect(depth);depth.connect(contact.gain);
+     contact.connect(envelope);envelope.connect(bus);
+     for(const osc of [carrier,harmonic,trill]){
+       osc.start(start);osc.stop(end+.01);
+     }
+   }
  }
 
  // Realistic metallic key & door-latch rattle (for FALSE[1] "あけて。")
@@ -1148,21 +1144,13 @@ const Sound=(()=>{
    const depth=Math.floor((state?.answers.length||0)/3);
    const danger=state?.danger||0;
    const now=ctx.currentTime;
-   const ringStart=now+.025;
    let next=.08;
 
-   // Give the ring its own space before the knock and spoken clue.
+   // All callers, including the final call, use the same dry ringtone.
    if(!replay){
-     if(!q||q.who===3){
-       jpRingback(ringStart,.64,q?4*depth:9+danger*3);
-     }else if(q.who===4){
-       intercomChime(ringStart);
-     }else{
-       const base=659.25*(1-depth*.008);
-       tone(base,ringStart,.27,.15,'triangle',base*.996);
-       tone(base*1.334,ringStart+.34,.30,.13,'triangle',base*1.33);
-     }
-     next=.88;
+     const lead=.02;
+     playRingtone(now+lead);
+     next=lead+ringDuration+.16;
    }
 
    if(q?.count){
