@@ -708,7 +708,7 @@ function showResult(){
   const km=G.kb>=1?(G.state==='result'&&G.kb===KMAX?STG[KMAX].km:kmAt(G.fy)):0;
   const full=G.kb===KMAX?STG[KMAX].km:km;
   const cnt=G.kb>=1?TILE_N+Math.floor(full*TILE_PER_KM):G.tiles;
-  G.res={rk,tt,km:full,cnt,stage:G.kb>=1?(G.kb===KMAX?'銀河':STG[Math.min(G.kb,KMAX)].n):'瓦',tiles:G.tiles,score:cnt,perfect:!!G.perfect};
+  G.res={rk,tt,km:full,cnt,stage:G.kb>=1?(G.kb===KMAX?'銀河':STG[Math.min(G.kb,KMAX)].n):'瓦',tiles:G.tiles,score:cnt,perfect:!!G.perfect,ult:!!G.ult};
   $('rRank').textContent=rk; $('rTitle').textContent=tt; $('rStage').textContent='割った瓦';
   const c=fmtCnt(cnt); $('rDist').innerHTML=`${c.n}<small>${c.u}</small>`;
   if(G.kb>=1){const f=fmtKm(full);$('rSub').textContent=(G.kb===KMAX?'銀河を粉砕':`${G.res.stage}を突破`)+'　'+f.n+f.u;}else $('rSub').textContent='';
@@ -754,6 +754,34 @@ $('dPf').onclick=()=>dbgGo(+$('dR').value,true);
 function refreshBest(){const b=store.get('best',null),e=$('tBest');if(b){e.innerHTML='自己ベスト　<b>'+bestText(b)+'</b>';e.style.visibility='visible';}else e.style.visibility='hidden';}
 
 /* ================= SHARE ================= */
+
+/* ---- share-card illustration: fist smashing the tile stack (rendered once with a throwaway renderer) ---- */
+function smashArt(w,h,ult){
+  let r;try{r=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});}catch(e){return null;}
+  r.setPixelRatio(1);r.setSize(w,h,false);r.outputEncoding=THREE.sRGBEncoding;r.toneMapping=THREE.ACESFilmicToneMapping;r.setClearColor(0x000000,0);
+  const sc=new THREE.Scene();
+  sc.add(new THREE.HemisphereLight(0x9fb0ff,0x201810,.75));
+  const dl=new THREE.DirectionalLight(0xfff1dc,1.2);dl.position.set(3,8,6);sc.add(dl);
+  const pl=new THREE.PointLight(ult?0xffffff:0xffd27a,1.4,7,1.8);pl.position.set(0,2.2,1.4);sc.add(pl);
+  const cam=new THREE.PerspectiveCamera(34,w/h,.1,100);cam.position.set(1.9,2.7,5.6);cam.lookAt(0,1.45,0);
+  const top=TILE_N-1, hit=6;
+  for(let i=0;i<TILE_N;i++){const base=BASE_Y-1+i*PITCH;
+    if(i<=hit){const m=new THREE.Mesh(colFull.g,tileMat[i%2]);m.position.set(colFull.c.x,base+colFull.c.y,0);sc.add(m);continue;}
+    const k=(i-hit)/(top-hit);[[colL,-1],[colR,1]].forEach(([g,sd])=>{const m=new THREE.Mesh(g.g,tileMat[i%2]);
+      m.position.set(g.c.x+sd*(.15+k*1.05),base+g.c.y+k*.55,k*.35);m.rotation.set(k*.25,sd*k*.3,-sd*(.25+k*.85));sc.add(m);});}
+  [-1,1].forEach(sd=>{const b=new THREE.Mesh(new THREE.BoxGeometry(.42,1.0,1.9),[blockMat[0],blockMat[0],blockMat[1],blockMat[1],blockMat[1],blockMat[1]]);b.position.set(sd*.93,-.5+BASE_Y-1,0);sc.add(b);});
+  const chip=new THREE.IcosahedronGeometry(.07,0),chipM=new THREE.MeshStandardMaterial({color:0xb6bcc4,flatShading:true,roughness:.7});
+  for(let i=0;i<46;i++){const a=Math.random()*6.28,rr=.25+Math.random()*1.9;const m=new THREE.Mesh(chip,chipM);m.position.set(Math.cos(a)*rr,1.25+Math.random()*1.3,Math.sin(a)*rr*.6+.3);m.scale.setScalar(.6+Math.random()*1.8);m.rotation.set(rnd(0,6),rnd(0,6),rnd(0,6));sc.add(m);}
+  const cy=BASE_Y-1+hit*PITCH+.33;
+  const add=(map,col,s,y,op)=>{const sp=new THREE.Sprite(new THREE.SpriteMaterial({map,color:col,blending:THREE.AdditiveBlending,transparent:true,depthTest:false,depthWrite:false,opacity:op}));sp.scale.set(s,s,1);sp.position.set(0,y,.5);sp.renderOrder=5;sc.add(sp);return sp;};
+  add(T.glow,ult?0xffffff:0xffd27a,2.6,cy+.1,.45);
+  if(ult)add(T.rbRing,0xffffff,3.6,cy+.05,.95);else add(T.ring,0xffffff,3.0,cy+.05,.55);
+  const f=new THREE.Sprite(new THREE.SpriteMaterial({map:fistTex,depthTest:false,depthWrite:false,transparent:true}));f.center.set(.5,.02);f.scale.set(FIST_W*.8,FIST_H*.8,1);f.position.set(0,cy-.05,.5);f.renderOrder=10;sc.add(f);
+  r.render(sc,cam);
+  const out=document.createElement('canvas');out.width=w;out.height=h;out.getContext('2d').drawImage(r.domElement,0,0);
+  r.dispose();try{r.forceContextLoss();}catch(e){}
+  return out;
+}
 async function cardBlob(){
   try{await document.fonts.load('100px "Dela Gothic One"','超瓦割りSABCDE0123456789万億兆京km枚');await document.fonts.load('900 66px "Noto Sans JP"',RANKS.map(r=>r[1]).join(''));await document.fonts.load('700 40px "Zen Kaku Gothic New"','を突破銀河粉砕割った瓦万億兆京垓枚');}catch(e){}
   const W=1080,H=1350,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
@@ -764,10 +792,13 @@ async function cardBlob(){
   g.font='120px "Dela Gothic One"';const w1=g.measureText('超').width,w2=g.measureText('瓦割り').width,x0=W/2-(w1+w2)/2;
   g.shadowColor='rgba(0,0,0,.6)';g.shadowOffsetY=6;g.textAlign='left';g.fillStyle='#ffd23f';g.fillText('超',x0,200);g.fillStyle='#fff';g.fillText('瓦割り',x0+w1,200);
   g.textAlign='center';
-  if(fistImg.complete){g.shadowColor='rgba(0,0,0,0)';const fh=420,fw=fh*320/484;g.globalAlpha=.9;g.drawImage(fistImg,W/2-fw/2,250,fw,fh);g.globalAlpha=1;}
-  g.shadowColor='rgba(0,0,0,.65)';g.shadowOffsetY=10;g.fillStyle='#ffd23f';g.font='300px "Dela Gothic One"';g.fillText(G.res.rk,W/2,900);
-  g.shadowOffsetY=4;g.fillStyle='#fff';g.font='900 66px "Noto Sans JP"';g.fillText(G.res.tt,W/2,1000);
-  const cc=fmtCnt(G.res.cnt);g.font='108px "Dela Gothic One"';g.fillStyle='#fff';g.fillText(cc.n+' '+cc.u,W/2,1135);
+  g.shadowColor='rgba(0,0,0,0)';g.shadowOffsetY=0;
+  const art=smashArt(1080,560,G.res.ult);
+  if(art)g.drawImage(art,0,226);
+  else if(fistImg.complete){const fh=420,fw=fh*320/484;g.drawImage(fistImg,W/2-fw/2,250,fw,fh);}
+  g.shadowColor='rgba(0,0,0,.65)';g.shadowOffsetY=10;g.fillStyle='#ffd23f';g.font='250px "Dela Gothic One"';g.fillText(G.res.rk,W/2,935);
+  g.shadowOffsetY=4;g.fillStyle='#fff';g.font='900 66px "Noto Sans JP"';g.fillText(G.res.tt,W/2,1025);
+  const cc=fmtCnt(G.res.cnt);g.font='108px "Dela Gothic One"';g.fillStyle='#fff';g.fillText(cc.n+' '+cc.u,W/2,1150);
   if(G.res.km>0){const f=fmtKm(G.res.km);g.font='700 40px "Zen Kaku Gothic New"';g.fillStyle='rgba(255,255,255,.85)';g.fillText((G.kb===KMAX?'銀河を粉砕':G.res.stage+'を突破')+'　'+f.n+f.u,W/2,1215);}
   g.shadowColor='rgba(0,0,0,0)';g.font='700 30px "Zen Kaku Gothic New"';g.fillStyle='rgba(255,255,255,.55)';g.fillText(SHARE_URL.replace('https://',''),W/2,1295);
   return await new Promise(r=>c.toBlob(r,'image/png'));
