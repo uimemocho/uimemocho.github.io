@@ -449,7 +449,7 @@ function onSplit(b,k,vn,kids){splits+=k;const m=meshOf.get(b);
 function onPocket(b,p){const m=meshOf.get(b);meshOf.delete(b);if(m)falling.push({m,t:0,x0:b.x,z0:b.z,px:p[0],pz:p[1]});
   ring(p[0],p[1],0.16,b.cue?0xff4a3d:0xffd21f,0.3);sPocket();
   if(b.cue){if(state==='play'){tLeft=Math.max(0,tLeft-3);scratches++;shout('手球落ち -3秒','r',true);vib(60);}return;}
-  if(state==='play'){score++;combo=comboT>0?combo+1:1;comboT=1.3;maxCombo=Math.max(maxCombo,combo);emit(p[0],0.05,p[1],10,0xffd21f,1.1);popAt(p[0],p[1],'+1','',24);vib(10);}}
+  if(state==='play'){score++;combo=comboT>0?combo+1:1;comboT=0.75;maxCombo=Math.max(maxCombo,combo);emit(p[0],0.05,p[1],10,0xffd21f,1.1);popAt(p[0],p[1],'+1','',24);vib(10);}}
 function onRespawn(){const c=sim.cue;if(c)ring(c.x,c.z,0.12,0xffffff,0.3);}
 
 function resetTable(){sim.clear();for(const f of falling)scene.remove(f.m);falling.length=0;sim.rack(5,-L/4,false);sim.add(0,L/4,0);}
@@ -533,7 +533,7 @@ function loop(now){requestAnimationFrame(loop);let dt=Math.min(0.033,(now-last)/
   for(let i=falling.length-1;i>=0;i--){const f=falling[i];f.t+=dt/0.32;const e=Math.min(1,f.t);f.m.position.set(f.x0+(f.px-f.x0)*e,BY-e*e*0.22,f.z0+(f.pz-f.z0)*e);f.m.scale.setScalar(1-e*0.25);if(f.t>=1){scene.remove(f.m);falling.splice(i,1);}}
   updParticles(dt);updRings(rdt);
   for(const sp of smokes){sp.position.x+=sp.userData.v*rdt;if(sp.position.x>1.2)sp.position.x=-1.2;if(sp.position.x<-1.2)sp.position.x=1.2;sp.material.rotation+=sp.userData.v*rdt*0.5;}
-  if(comboT>0)comboT-=dt;if(chainT>0){chainT-=dt;if(chainT<=0){chain=0;chainLv=0;}}
+  if(comboT>0){comboT-=dt;if(comboT<=0)combo=0;}if(chainT>0){chainT-=dt;if(chainT<=0){chain=0;chainLv=0;}}
   if(state==='title'||state==='play'){if(sim.objCount()===0&&falling.length===0){refillT+=rdt;if(refillT>0.5){refillT=0;sim.rack(4,-L/4,true);if(state==='play'){shout('おかわり','y',true);sCrowd(0.18);}}}else refillT=0;}
   if(state==='title')attract(rdt);
   else if(state==='count'){countT-=rdt;if(countT<=0){countN--;if(countN>0){shout(String(countN),'',true);sTick(false);countT=0.75;}else{shout('BREAK','y',true);sGong();state='play';$('hint').classList.toggle('hide',shots>0);}}}
