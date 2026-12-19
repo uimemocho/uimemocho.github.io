@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <title>拡散性ビリヤード</title>
-<meta name="claude:search" content="強く当てた球ほど分裂して増えていく3Dビリヤードのタイムアタックゲーム。60秒で何個の球をポケットに落とせるかを競い、ランクと称号が出る。薄暗い地下格闘技場のような雰囲気で、黄色と白の太字タイトル。結果画像つきでXに投稿できる。">
+<meta name="claude:search" content="強く当てた球ほど分裂して増えていく3Dビリヤードのタイムアタックゲーム。30秒で何個の球をポケットに落とせるかを競い、ランクと称号が出る。薄暗い地下格闘技場のような雰囲気で、黄色と白の太字タイトル。結果画像つきでXに投稿できる。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet">
@@ -22,6 +22,8 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--w);font-f
 <style>
 #gl{position:fixed;inset:0;width:100%;height:100%;display:block;filter:saturate(1.2) contrast(1.06)}
 #grain{position:fixed;inset:0;width:100%;height:100%;opacity:.09;mix-blend-mode:overlay;pointer-events:none}
+.vig.rush{animation:rush .9s ease-in-out infinite}
+@keyframes rush{0%,100%{box-shadow:inset 0 0 60px rgba(255,60,40,.25)}50%{box-shadow:inset 0 0 110px rgba(255,60,40,.55)}}
 .vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 75% 62% at 50% 50%,rgba(255,236,200,.06) 0%,rgba(0,0,0,0) 45%,rgba(0,0,0,.28) 75%,rgba(0,0,0,.68) 100%)}
 #flash{position:fixed;inset:0;pointer-events:none;background:#fff3b0;opacity:0;mix-blend-mode:screen}
 #fx{position:fixed;inset:0;pointer-events:none;overflow:hidden}
@@ -149,17 +151,13 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--w);font-f
 .dbg .g{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .dbg button{height:40px;border-radius:12px;border:0;background:rgba(255,74,61,.18);color:var(--w);font:700 13px "Noto Sans JP",sans-serif;cursor:pointer}
 .card .btn{margin-top:22px}
-#shImg{width:100%;border-radius:12px;display:block;background:#000;aspect-ratio:1200/675}
-.shnote{font-size:12px;color:rgba(244,241,234,.65);margin-top:10px;line-height:1.6}
-.shb{display:grid;gap:10px;margin-top:16px}
-.shb .btn{margin:0;width:100%;display:flex;align-items:center;justify-content:center;text-decoration:none}
 </style>
 <div id="howto" class="modal hide"><div class="card">
   <h2>遊び方</h2>
   <ol>
     <li><b>1</b><span>画面のどこでも指を置いて引っぱる。離した方向の逆へ手球を撞く。</span></li>
     <li><b>2</b><span>強く当たった球ほど分裂して増える。強打は最大5つに拡散。</span></li>
-    <li><b>3</b><span>60秒でどれだけ多くの球をポケットに落とせるかを競う。</span></li>
+    <li><b>3</b><span>30秒でどれだけ多くの球をポケットに落とせるかを競う。残り10秒はラストスパートで拡散しやすくなる。</span></li>
     <li><b>4</b><span>手球を落とすと残り時間が3秒減る。</span></li>
   </ol>
   <button class="btn" data-close>閉じる</button>
@@ -184,17 +182,6 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--w);font-f
   <button class="btn" data-close>閉じる</button>
 </div></div>
 
-<div id="share" class="modal hide"><div class="card">
-  <h2>結果を投稿</h2>
-  <img id="shImg" alt="結果画像">
-  <div class="shnote">画像は長押し、または保存ボタンで保存できます。<br>Xの投稿画面で画像を添付してください。</div>
-  <div class="shb">
-    <button class="btn hide" id="shNative">画像つきで共有</button>
-    <a class="btn wt" id="shX" href="#" target="_blank" rel="noopener">Xに投稿</a>
-    <a class="btn d" id="shSave" href="#" download="kakusan_billiards.png">画像を保存</a>
-  </div>
-  <button class="btn d" data-close>閉じる</button>
-</div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -253,8 +240,10 @@ function makeSim(H){
 {
 const $=id=>document.getElementById(id);
 const GAME_URL='https://uimemocho.github.io/apps/kakusan-billiards/';
-const GAME_TIME=60;
-const RANKS=[[0,'E','場外の見物人'],[30,'D','地下の新入り'],[60,'C','ラシャの喧嘩屋'],[90,'B','ポケットの番犬'],[120,'A','拡散の拳'],[155,'S','地下撞球王'],[190,'SS','無限分裂の覇者'],[230,'SSS','地底に君臨する拡散王']];
+const GAME_TIME=30,RUSH_AT=10;
+let strong=false,rush=false;
+function applyCfg(){const c=rush?{th:1.9,step:1.4,max:65}:{th:2.6,step:1.8,max:50};if(strong){c.th*=0.6;c.step*=0.7;c.max+=30;}Object.assign(sim.cfg,c);}
+const RANKS=[[0,'E','場外の見物人'],[25,'D','地下の新入り'],[42,'C','ラシャの喧嘩屋'],[58,'B','ポケットの番犬'],[75,'A','拡散の拳'],[92,'S','地下撞球王'],[112,'SS','無限分裂の覇者'],[135,'SSS','地底に君臨する拡散王']];
 const store={get(k,d){try{const v=localStorage.getItem('kakusan-billiardsdev:'+k);return v===null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem('kakusan-billiardsdev:'+k,JSON.stringify(v));}catch(e){}}};
 const opt=Object.assign({bgm:true,se:true,vib:true},store.get('opt',{}));
 let best=store.get('best',0);
@@ -408,7 +397,7 @@ function sCrowd(v){nz(1.5,'bandpass',850,0.5,v,0,null,0.3);}
 function sTick(hi){tn(hi?1500:1100,0.06,'square',0.08);}
 function sGong(){if(!AC)return;const t=AC.currentTime;for(const [f,v] of[[196,0.35],[523,0.2],[927,0.12],[1340,0.07]])tn(f,1.8,'sine',v,t,f*0.995);nz(0.4,'bandpass',3000,0.8,0.15,t);}
 /* bgm */
-let bgmNext=0,bgmStep=0;const B8=60/104/2;const BASS=[40,40,52,40,43,40,38,47];
+let bgmNext=0,bgmStep=0;let B8=60/104/2;const BASS=[40,40,52,40,43,40,38,47];
 function mf(m){return 440*Math.pow(2,(m-69)/12);}
 function bgmTick(){if(!AC||!opt.bgm||AC.state!=='running')return;if(bgmNext<AC.currentTime)bgmNext=AC.currentTime+0.05;
   while(bgmNext<AC.currentTime+0.3){const t=bgmNext,s=bgmStep;
@@ -484,18 +473,19 @@ function updAim(){const c=sim.cue;const show=state==='play'&&aiming&&c&&aPow>0.0
 /* ---------- screens ---------- */
 function show(id){for(const s of['title','result'])$(s).classList.toggle('hide',s!==id);}
 function updBest(){$('bestT').textContent='自己ベスト '+best+'球';}
-function startGame(){initAudio();show(null);$('hud').classList.remove('hide');resetTable();sim.splitOn=true;
+function setRush(on){rush=on;applyCfg();B8=60/(on?132:104)/2;document.querySelector('.vig').classList.toggle('rush',on);if(on){shout('ラストスパート','r',true);sCrowd(0.3);sGong();flashV=Math.max(flashV,0.3);shake=Math.min(0.05,shake+0.02);vib(40);}}
+function startGame(){initAudio();show(null);setRush(false);$('hud').classList.remove('hide');resetTable();sim.splitOn=true;
   score=0;splits=0;combo=0;comboT=0;maxCombo=0;scratches=0;shots=0;chain=0;chainLv=0;tLeft=GAME_TIME;state='count';countT=0;countN=4;updHud(true);}
 function rankOf(s){let r=RANKS[0];for(const x of RANKS)if(s>=x[0])r=x;return r;}
-function endGame(){state='end';endT=1.6;aiming=false;shout('そこまで','y',true);sGong();sCrowd(0.25);
+function endGame(){setRush(false);state='end';endT=1.6;aiming=false;shout('そこまで','y',true);sGong();sCrowd(0.25);
   renderer.render(scene,camera);snap=document.createElement('canvas');snap.width=cv.width;snap.height=cv.height;{const sx=snap.getContext('2d');sx.filter='saturate(1.2) contrast(1.06)';sx.drawImage(cv,0,0);}}
 function showResult(){const r=rankOf(score);const isNew=score>best;if(isNew){best=score;store.set('best',best);}
   lastResult={score,rank:r[1],title:r[2],splits,maxCombo,scratches};
   $('rRank').textContent=r[1];$('rRank').classList.toggle('sss',r[1]==='SSS');$('rTitle').textContent=r[2];$('rScore').textContent=score;
   $('rSplit').textContent=splits;$('rCombo').textContent=maxCombo;$('rScr').textContent=scratches;$('rNew').classList.toggle('hide',!isNew);
-  $('hud').classList.add('hide');show('result');state='result';updBest();
+  $('hud').classList.add('hide');show('result');state='result';prepCard();updBest();
   if(r[1].startsWith('S')){sCrowd(0.35);}}
-function toTitle(){show('title');$('hud').classList.add('hide');state='title';resetTable();attractT=1.5;updBest();}
+function toTitle(){setRush(false);show('title');$('hud').classList.add('hide');state='title';resetTable();attractT=1.5;updBest();}
 
 let hudCache={};
 function updHud(force){const t=Math.max(0,tLeft);const tt=Math.floor(t)+'<small>.'+Math.floor((t%1)*10)+'</small>';
@@ -530,7 +520,7 @@ function loop(now){requestAnimationFrame(loop);let dt=Math.min(0.033,(now-last)/
   if(state==='title'||state==='play'){if(sim.objCount()===0&&falling.length===0){refillT+=rdt;if(refillT>0.5){refillT=0;sim.rack(4,-L/4,true);if(state==='play'){shout('おかわり','y',true);sCrowd(0.18);}}}else refillT=0;}
   if(state==='title')attract(rdt);
   else if(state==='count'){countT-=rdt;if(countT<=0){countN--;if(countN>0){shout(String(countN),'',true);sTick(false);countT=0.75;}else{shout('BREAK','y',true);sGong();state='play';$('hint').classList.toggle('hide',shots>0);}}}
-  else if(state==='play'){tLeft-=dt;const prev=Math.ceil(tLeft+dt);if(tLeft<=5&&Math.ceil(tLeft)<prev&&tLeft>0)sTick(true);if(tLeft<=0){tLeft=0;endGame();}updHud();}
+  else if(state==='play'){tLeft-=dt;if(!rush&&tLeft<=RUSH_AT&&tLeft>0)setRush(true);const prev=Math.ceil(tLeft+dt);if(tLeft<=5&&Math.ceil(tLeft)<prev&&tLeft>0)sTick(true);if(tLeft<=0){tLeft=0;endGame();}updHud();}
   else if(state==='end'){endT-=rdt;if(endT<=0)showResult();}
   updAim();updCueRing(rdt);
   shake*=Math.pow(0.02,rdt);camera.position.set(camBase.x+(Math.random()-.5)*shake,camBase.y+(Math.random()-.5)*shake,camBase.z+(Math.random()-.5)*shake);camera.lookAt((Math.random()-.5)*shake*0.4,0,(Math.random()-.5)*shake*0.4);
@@ -560,16 +550,16 @@ async function makeCard(){const r=lastResult;
   g.textAlign='center';g.fillStyle='rgba(244,241,234,.7)';g.font='700 20px "Noto Sans JP"';g.fillText('落とした球の数　拡散 '+r.splits+'回',cx,598);
   g.shadowOffsetY=0;g.fillStyle='rgba(244,241,234,.45)';g.font='500 17px "Noto Sans JP"';g.fillText(GAME_URL.replace('https://',''),cx,648);
   return c;}
-let cardBlob=null;
-async function openShare(){const c=await makeCard();const url=c.toDataURL('image/png');$('shImg').src=url;$('shSave').href=url;
-  const r=lastResult;const text=`拡散性ビリヤードで${r.score}球落とした！\nランク${r.rank}「${r.title}」\n`;
-  $('shX').href='https://twitter.com/intent/tweet?text='+encodeURIComponent(text)+'&url='+encodeURIComponent(GAME_URL)+'&hashtags='+encodeURIComponent('拡散性ビリヤード');
-  cardBlob=null;c.toBlob(b=>{cardBlob=b;try{const f=new File([b],'kakusan_billiards.png',{type:'image/png'});$('shNative').classList.toggle('hide',!(navigator.canShare&&navigator.canShare({files:[f]})));}catch(e){$('shNative').classList.add('hide');}},'image/png');
-  $('share').classList.remove('hide');}
-$('shNative').onclick=async()=>{if(!cardBlob)return;const r=lastResult;try{await navigator.share({files:[new File([cardBlob],'kakusan_billiards.png',{type:'image/png'})],text:`拡散性ビリヤードで${r.score}球落とした！ランク${r.rank}「${r.title}」 #拡散性ビリヤード ${GAME_URL}`});}catch(e){}};
-
-/* ---------- ui wiring ---------- */
-$('startBtn').onclick=startGame;$('again').onclick=startGame;$('toTitle').onclick=toTitle;$('xBtn').onclick=openShare;
+let cardBlob=null,cardJob=0;
+function prepCard(){const job=++cardJob;cardBlob=null;makeCard().then(c=>c.toBlob(b=>{if(job===cardJob)cardBlob=b;},'image/png')).catch(()=>{});}
+function shareText(){const r=lastResult;return `拡散性ビリヤードで${r.score}球落とした！\nランク${r.rank}「${r.title}」\n#拡散性ビリヤード\n${GAME_URL}`;}
+function openIntent(){const a=document.createElement('a');a.href='https://twitter.com/intent/tweet?text='+encodeURIComponent(shareText());a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();}
+function saveCard(){if(!cardBlob)return;try{const u=URL.createObjectURL(cardBlob);const a=document.createElement('a');a.href=u;a.download='kakusan_billiards.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);}catch(e){}}
+async function postX(){if(!lastResult)return;
+  if(cardBlob&&navigator.share&&navigator.canShare){const f=new File([cardBlob],'kakusan_billiards.png',{type:'image/png'});
+    if(navigator.canShare({files:[f]})){try{await navigator.share({files:[f],text:shareText()});return;}catch(e){if(e&&e.name==='AbortError')return;}}}
+  saveCard();openIntent();}
+$('startBtn').onclick=startGame;$('again').onclick=startGame;$('toTitle').onclick=toTitle;$('xBtn').onclick=postX;
 $('howBtn').onclick=()=>{initAudio();$('howto').classList.remove('hide');};
 $('setBtn').onclick=()=>{initAudio();$('settings').classList.remove('hide');};
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('.modal').classList.add('hide'));
@@ -579,11 +569,11 @@ function syncTg(){for(const [k,id] of[['bgm','tgBgm'],['se','tgSe'],['vib','tgVi
 for(const [k,id] of[['bgm','tgBgm'],['se','tgSe'],['vib','tgVib']])$(id).onclick=()=>{opt[k]=!opt[k];syncTg();};
 syncTg();
 /* debug (test build only) */
-let strong=false;
+
 $('dTime').onclick=()=>{if(state==='play')tLeft+=30;};
 $('dAdd').onclick=()=>{for(let i=0;i<20;i++){const f=sim.findFree((Math.random()-.5)*W*0.8,(Math.random()-.5)*L*0.8);sim.add(f[0],f[1],1+Math.floor(Math.random()*15),0,0,true);}};
 $('dEnd').onclick=()=>{$('settings').classList.add('hide');if(state==='play')tLeft=0.01;};
-$('dSplit').onclick=()=>{strong=!strong;sim.cfg.th=strong?1.5:2.6;sim.cfg.step=strong?1.2:1.8;sim.cfg.max=strong?80:50;$('dSplit').textContent='分裂: '+(strong?'強':'普通');};
+$('dSplit').onclick=()=>{strong=!strong;applyCfg();$('dSplit').textContent='分裂: '+(strong?'強':'普通');};
 $('dRank').onclick=()=>{$('settings').classList.add('hide');const r=RANKS[Math.floor(Math.random()*RANKS.length)];score=r[0]+Math.floor(Math.random()*20);splits=score*3;maxCombo=6;scratches=1;renderer.render(scene,camera);snap=document.createElement('canvas');snap.width=cv.width;snap.height=cv.height;{const sx=snap.getContext('2d');sx.filter='saturate(1.2) contrast(1.06)';sx.drawImage(cv,0,0);}showResult();};
 $('dBest').onclick=()=>{best=0;store.set('best',0);updBest();};
 
