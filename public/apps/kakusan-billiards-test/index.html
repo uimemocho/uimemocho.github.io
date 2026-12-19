@@ -410,11 +410,28 @@ setInterval(bgmTick,120);
 function vib(ms){if(opt.vib&&navigator.vibrate)try{navigator.vibrate(ms);}catch(e){}}
 
 /* ---------- fx text ---------- */
-const fxEl=$('fx');let lastShout=0;
-function shout(txt,cls,force){const now=performance.now();if(!force&&now-lastShout<380)return;lastShout=now;const d=document.createElement('div');d.className='shout '+(cls||'');d.textContent=txt;const fs=Math.min(innerWidth*0.84/Math.max(2,txt.length),innerWidth*0.17,124);d.style.fontSize=fs+'px';fxEl.appendChild(d);setTimeout(()=>d.remove(),980);}
+const fxEl=$('fx');let lastShout=0,curShout=null,shoutRect=null;const pops=[];
+function hitR(a,b){return a.x0<b.x1&&a.x1>b.x0&&a.y0<b.y1&&a.y1>b.y0;}
+function shout(txt,cls,force){const now=performance.now();
+  if(curShout&&now-lastShout<(force?0:700))return;
+  if(curShout){curShout.remove();curShout=null;}
+  lastShout=now;const d=document.createElement('div');d.className='shout '+(cls||'');d.textContent=txt;const fs=Math.min(innerWidth*0.84/Math.max(2,txt.length),innerWidth*0.17,124);d.style.fontSize=fs+'px';fxEl.appendChild(d);curShout=d;
+  const cy=innerHeight*0.44,hw=Math.min(innerWidth*0.46,txt.length*fs*0.52)+10;shoutRect={x0:innerWidth/2-hw,x1:innerWidth/2+hw,y0:cy-fs*0.75,y1:cy+fs*0.75,t:now+950};
+  for(let i=pops.length-1;i>=0;i--)if(hitR(pops[i],shoutRect)){pops[i].el.remove();pops.splice(i,1);}
+  setTimeout(()=>{d.remove();if(curShout===d)curShout=null;},950);}
 const pv=new THREE.Vector3();
-function popAt(x,z,txt,cls,size){pv.set(x,BY+0.05,z).project(camera);let sx=(pv.x*0.5+0.5)*innerWidth,sy=(-pv.y*0.5+0.5)*innerHeight;const fs=size||22;const hw=txt.length*fs*0.55+8;sx=Math.max(hw,Math.min(innerWidth-hw,sx));sy=Math.max(110,Math.min(innerHeight-60,sy));
-  const d=document.createElement('div');d.className='pop '+(cls||'');d.textContent=txt;d.style.left=sx+'px';d.style.top=sy+'px';d.style.fontSize=fs+'px';fxEl.appendChild(d);setTimeout(()=>d.remove(),820);}
+function popAt(x,z,txt,cls,size){pv.set(x,BY+0.05,z).project(camera);const now=performance.now();
+  for(let i=pops.length-1;i>=0;i--)if(pops[i].t<now)pops.splice(i,1);
+  if(pops.length>=8)return;
+  const fs=size||22,hw=txt.length*fs*0.56+8,h=fs*1.15;
+  const bx=Math.max(hw,Math.min(innerWidth-hw,(pv.x*0.5+0.5)*innerWidth)),by=(-pv.y*0.5+0.5)*innerHeight;
+  const sr=shoutRect&&shoutRect.t>now?shoutRect:null;
+  const cands=[0,-1,1,-2,2,-3,3].map(k=>by+k*h*1.05);if(sr){cands.push(sr.y1+h*1.95,sr.y0-h*0.6,sr.y1+h*3.05,sr.y0-h*1.7);}
+  for(const c of cands)for(const dxo of[0,-1,1]){const sy=Math.max(120+h,Math.min(innerHeight-70,c));const px=bx+dxo*(hw*2+6);if(px<hw||px>innerWidth-hw)continue;
+    const r={x0:px-hw,x1:px+hw,y0:sy-h*1.9,y1:sy+h*0.55};
+    if(sr&&hitR(r,sr))continue;if(pops.some(q=>hitR(q,r)))continue;
+    const d=document.createElement('div');d.className='pop '+(cls||'');d.textContent=txt;d.style.left=px+'px';d.style.top=sy+'px';d.style.fontSize=fs+'px';fxEl.appendChild(d);
+    r.el=d;r.t=now+820;pops.push(r);setTimeout(()=>d.remove(),820);return;}}
 const flashEl=$('flash');let flashV=0;
 
 /* ---------- game state ---------- */
