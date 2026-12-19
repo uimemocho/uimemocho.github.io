@@ -345,8 +345,10 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x060607);scene.fog=new THREE.Fog(0x060607,70,190);
 const camera=new THREE.PerspectiveCamera(50,1,0.05,600);
-function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
-addEventListener('resize',resize);resize();
+let lastW=0,lastH=0;
+function resize(){const w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight;if(w===lastW&&h===lastH)return;lastW=w;lastH=h;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+addEventListener('resize',resize);if(window.visualViewport)visualViewport.addEventListener('resize',resize);
+if(window.ResizeObserver)new ResizeObserver(resize).observe(canvas);resize();
 function boardView(hFrac,wFrac,centerFromTop){const tv=Math.tan(25*Math.PI/180),D=DISC_R*2.12;const d=Math.max(D/(hFrac*2*tv),D/(wFrac*2*tv*camera.aspect));const vh=2*d*tv;return{d,y:-(0.5-centerFromTop)*vh};}
 function fitDist(ex,ey){const vf=50*Math.PI/360,hf=Math.atan(Math.tan(vf)*camera.aspect);return Math.max(ey/Math.tan(vf),ex/Math.tan(hf));}
 
@@ -699,7 +701,7 @@ if(DEBUG){$('dbgBtn').style.display='block';$('dbgBtn').onclick=()=>$('dbg').cla
 
 /* ---------- Loop ---------- */
 let last=performance.now(),gt=0,grainT=0;
-function loop(now){requestAnimationFrame(loop);const dt=Math.min(0.05,(now-last)/1000);last=now;gt+=dt;
+function loop(now){requestAnimationFrame(loop);resize();const dt=Math.min(0.05,(now-last)/1000);last=now;gt+=dt;
   if((grainT+=dt)>0.08){grainT=0;grain();}
   // boards light
   boardObjs.forEach(b=>{b.lit+=(b.target-b.lit)*Math.min(1,dt*6);b.pump=(b.pump||0)*Math.exp(-dt*5);b.mat.color.setScalar(0.025+b.lit*0.8+b.pump*0.55);b.pm.opacity=b.lit*0.9;b.cm.opacity=b.lit*0.55;});
