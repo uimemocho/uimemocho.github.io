@@ -937,12 +937,14 @@ const RANKS=[
 function rankOf(t){ let r=RANKS[0]; for(const x of RANKS) if(t>=x[0]) r=x; return r; }
 function show(id,on){ $(id).classList.toggle('hide',!on); }
 function toTitle(){
+  invalidateShare();
   mode='title'; playing=false; ending=false; sfx.bgmStop();
   show('title',true); show('hud',false); show('result',false); show('corner',true);
   clearDebris(); rockGroup.position.y=0; buildRock(1);
   $('tbest').innerHTML=best>0?'自己ベスト <b>'+best.toFixed(1)+'</b> t':'';
 }
 function startGame(){
+  invalidateShare();
   sfx.init(); sfx.resume();
   clearDebris(); rockGroup.position.y=0; buildRock(1);
   score=0; timeLeft=DURATION; gauge=0; rhythm=0; combo=0; lastHand=''; misses=0; rockNo=1; maxCombo=0;
@@ -960,8 +962,38 @@ function endGame(){
   playing=false; ending=true; mode='ending'; callout('そこまで',true); sfx.gong(); sfx.bgmStop();
   setTimeout(showResult,1700);
 }
-let shareText='';
+let shareText='', shareState=null, shareEpoch=0, sharePanel=null, shareURL=null;
+function closeSharePanel(){
+  if(sharePanel){sharePanel.remove();sharePanel=null;}
+  if(shareURL){URL.revokeObjectURL(shareURL);shareURL=null;}
+}
+function invalidateShare(){
+  ++shareEpoch;shareState=null;closeSharePanel();
+}
+function shareButtonLabel(pending){
+  const b=$('rX'); b.textContent=pending?'画像を準備中…':'記録をXでポストする';
+  b.setAttribute('aria-disabled',String(pending));
+}
+function shareFallback(state){
+  if(shareState!==state||mode!=='result')return;
+  closeSharePanel();
+  const panel=document.createElement('div');sharePanel=panel;
+  panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','記録の共有');
+  panel.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(6,7,16,.94);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;';
+  const body=document.createElement('div');body.style.cssText='display:flex;flex-direction:column;align-items:center;gap:10px;color:white;width:min(100%,420px);max-height:94vh;overflow:auto;padding:8px;box-sizing:border-box;text-align:center;touch-action:pan-y;';panel.appendChild(body);
+  const title=document.createElement('p');title.textContent=state.blob?'画像を保存してXに添付できます':'画像の準備に失敗しました。テキストのみ投稿できます。';body.appendChild(title);
+  if(state.blob){
+    shareURL=URL.createObjectURL(state.blob);
+    const img=document.createElement('img');img.src=shareURL;img.alt='今回の記録';img.style.cssText='max-width:100%;max-height:50vh;object-fit:contain;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto;';body.appendChild(img);
+    const note=document.createElement('small');note.textContent='iPhoneでは画像を長押しして保存できます。';body.appendChild(note);
+    const dl=document.createElement('a');dl.className='btn w';dl.href=shareURL;dl.download='kennoitadaki.png';dl.textContent='画像を保存';body.appendChild(dl);
+  }
+  const post=document.createElement('a');post.className='btn y w';post.href=state.href;post.target='_blank';post.rel='noopener';post.textContent='Xで投稿する';body.appendChild(post);
+  const cancel=document.createElement('button');cancel.className='btn d w';cancel.textContent='閉じる';cancel.addEventListener('click',closeSharePanel);body.appendChild(cancel);
+  document.body.appendChild(panel);
+}
 function showResult(){
+  invalidateShare();
   ending=false; mode='result';
   const t=Math.round(score*10)/10, r=rankOf(t), isBest=t>best;
   if(isBest){ best=t; store.set('kennoitadaki_best',best); }
@@ -970,17 +1002,25 @@ function showResult(){
   const rb=$('rBest'); rb.textContent=isBest?'自己ベスト更新':'自己ベスト '+best.toFixed(1)+' t'; rb.className=isBest?'':'old';
   shareText=`『拳の頂』で巨大岩を ${t.toFixed(1)}t 粉砕！\nランク ${r[1]}　称号「${r[2]}」\n最大 ${maxCombo} 連打\nあなたは何トン砕ける？`;
   $('rX').href='https://twitter.com/intent/tweet?text='+encodeURIComponent(shareText)+'&url='+encodeURIComponent(GAME_URL)+'&hashtags='+encodeURIComponent('拳の頂');
+  const epoch=shareEpoch, state={href:$('rX').href,text:shareText+'\n#拳の頂\n'+GAME_URL,blob:null,file:null,pending:true,busy:false};
+  shareState=state;shareButtonLabel(true);
   show('hud',false); show('result',true);
-  makeShareImage(t,r).then(f=>{ shareFile=f; }).catch(()=>{});
+  makeShareImage(t,r,maxCombo).then(blob=>{
+    if(epoch!==shareEpoch||shareState!==state)return;
+    state.blob=blob;
+    if(blob&&typeof File!=='undefined')try{state.file=new File([blob],'kennoitadaki.png',{type:'image/png'});}catch(e){}
+  }).catch(()=>{}).finally(()=>{
+    if(epoch!==shareEpoch||shareState!==state)return;
+    state.pending=false;shareButtonLabel(false);
+  });
 }
-let shareFile=null;
-async function makeShareImage(t,r){
-  try{ await document.fonts.ready; }catch(e){}
+async function makeShareImage(t,r,resultCombo){
   renderer.render(scene,camera);
   const W=1080,Hh=1350,c=document.createElement('canvas'); c.width=W;c.height=Hh; const x=c.getContext('2d');
   const src=renderer.domElement, sr=src.width/src.height, dr=W/Hh;
   let sw=src.width,sh=src.height,sx=0,sy=0; if(sr>dr){sw=sh*dr;sx=(src.width-sw)/2;} else {sh=sw/dr;sy=(src.height-sh)/2;}
   x.drawImage(src,sx,sy,sw,sh,0,0,W,Hh);
+  try{await Promise.race([document.fonts.ready,new Promise(resolve=>setTimeout(resolve,4000))]);}catch(e){}
   const g=x.createLinearGradient(0,0,0,Hh); g.addColorStop(0,'rgba(8,10,24,.55)'); g.addColorStop(.4,'rgba(8,10,24,.15)'); g.addColorStop(1,'rgba(8,10,24,.85)'); x.fillStyle=g; x.fillRect(0,0,W,Hh);
   x.textAlign='center'; x.shadowColor='rgba(0,0,0,.5)'; x.shadowBlur=18;
   x.font='150px "Dela Gothic One"'; const a='拳の',b='頂'; const wa=x.measureText(a).width,wb=x.measureText(b).width; const s0=W/2-(wa+wb)/2;
@@ -989,13 +1029,27 @@ async function makeShareImage(t,r){
   x.font='900 300px "Noto Sans JP"'; x.fillStyle='#ffd400'; x.fillText(r[1],W/2,880);
   x.font='900 64px "Noto Sans JP"'; x.fillStyle='#fff'; x.fillText('称号「'+r[2]+'」',W/2,990);
   x.font='900 96px "Noto Sans JP"'; x.fillText(t.toFixed(1)+' t',W/2,1130);
-  x.font='700 34px "Noto Sans JP"'; x.globalAlpha=.85; x.fillText('粉砕重量　最大 '+maxCombo+' 連打',W/2,1185); x.globalAlpha=1;
+  x.font='700 34px "Noto Sans JP"'; x.globalAlpha=.85; x.fillText('粉砕重量　最大 '+resultCombo+' 連打',W/2,1185); x.globalAlpha=1;
   x.font='700 28px "Noto Sans JP"'; x.fillStyle='rgba(255,255,255,.75)'; x.fillText(GAME_URL.replace('https://',''),W/2,1300);
-  return await new Promise(res=>c.toBlob(bl=>res(bl?new File([bl],'kennoitadaki.png',{type:'image/png'}):null),'image/png'));
+  return await new Promise(res=>c.toBlob(res,'image/png'));
 }
 $('rX').addEventListener('click',async e=>{
-  if(shareFile&&navigator.canShare){ try{ if(navigator.canShare({files:[shareFile]})){ e.preventDefault(); await navigator.share({files:[shareFile],text:shareText+'\n#拳の頂\n'+GAME_URL}); return; } }catch(err){ if(err&&err.name==='AbortError') return; } }
+  e.preventDefault();
+  const state=shareState;
+  if(mode!=='result'||!state||state.pending||state.busy)return;
+  if(state.file&&navigator.share&&navigator.canShare){
+    try{
+      if(navigator.canShare({files:[state.file]})){
+        state.busy=true;
+        await navigator.share({files:[state.file],text:state.text});
+        return;
+      }
+    }catch(err){if(err&&err.name==='AbortError')return;}
+    finally{state.busy=false;}
+  }
+  shareFallback(state);
 });
+
 
 /* ---------- input ---------- */
 function bindPress(el,fn){
