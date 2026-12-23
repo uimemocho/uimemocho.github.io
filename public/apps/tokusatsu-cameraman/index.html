@@ -1159,6 +1159,7 @@ function layoutWorld(){
 function bodyScale(){return Math.min(W*.835,sceneHeight*.493)}
 
 function startGame(){
+  clearResultShare();
   audio();
   score = 0; combo = 0; maxCombo = 0; shots = 0; perfects = 0;
   fever = false; feverTime = 0; timeLeft = 30; lastCountSec = 31; shutterCd = 0;
@@ -1226,6 +1227,7 @@ function finishGame(){
   $("statsLine").innerHTML=[[STR[lang].shots,shots],["PERFECT",perfects+" ("+(shots?Math.floor(100*perfects/shots):0)+"%)"],[STR[lang].maxCombo,maxCombo]].map(([l,n])=>'<div>'+l+'<span>'+n+'</span></div>').join("");
   $("bestLabel").textContent=shots?"BEST SHOT":"NO SHOTS";
   $("resultOverlay").classList.add("on");
+  prepareResultShare();
   celebrate();
   [523, 659, 784, 1047].forEach(function(f, i){ tone(f, 0.3, "triangle", 0.18, null, i * 0.11); });
 }
@@ -1370,31 +1372,82 @@ function toast(msg){
   t.classList.add("on");
   setTimeout(function(){ t.classList.remove("on"); }, 3200);
 }
-function shareResult(){
-  var text = STR[lang].shareText(score, finalRank) + "\nhttps://uimemocho.github.io/apps/tokusatsu-cameraman/";
-  var canvas = makeResultImage();
-  canvas.toBlob(function(blob){
-    var file = blob ? new File([blob], "tokusatsu-cameraman-result.png", { type: "image/png" }) : null;
-    if(file && navigator.canShare && navigator.canShare({ files: [file] })){
-      navigator.share({ text: text, files: [file] }).catch(function(){});
+let resultShare=null, shareSequence=0, shareFallback=null;
+function closeShareFallback(){
+  if(shareFallback){shareFallback.remove();shareFallback=null;}
+}
+function clearResultShare(){
+  ++shareSequence;resultShare=null;closeShareFallback();
+  $("shareLabel").textContent=STR[lang].share;
+}
+function prepareResultShare(){
+  clearResultShare();
+  const job={id:shareSequence,lang:lang,text:STR[lang].shareText(score,finalRank)+"\nhttps://uimemocho.github.io/apps/tokusatsu-cameraman/",canvas:null,file:null,pending:true,sharing:false};
+  resultShare=job;
+  $("shareLabel").textContent=job.lang==="ja"?"画像を準備中…":"Preparing image…";
+  function ready(){if(resultShare!==job||job.id!==shareSequence)return;job.pending=false;$("shareLabel").textContent=STR[lang].share;}
+  try{
+    job.canvas=makeResultImage();
+    job.canvas.toBlob(function(blob){
+      if(resultShare!==job || job.id!==shareSequence)return;
+      try{if(blob&&typeof File!=="undefined")job.file=new File([blob],"tokusatsu-cameraman-result.png",{type:"image/png"});}catch(e){}
+      ready();
+    },"image/png");
+  }catch(e){ready();}
+}
+function showShareFallback(job){
+  if(resultShare!==job || state!=="result")return;
+  closeShareFallback();
+  const jp=job.lang==="ja";
+  const box=document.createElement("div");
+  box.setAttribute("role","dialog");box.setAttribute("aria-modal","true");
+  box.setAttribute("aria-label",jp?"結果を共有":"Share result");
+  box.style.cssText="position:absolute;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:#00102de8;padding:5%;box-sizing:border-box";
+  const panel=document.createElement("div");
+  panel.style.cssText="width:100%;max-width:520px;max-height:95%;overflow:auto;display:grid;gap:10px;padding:16px;box-sizing:border-box;background:#082451;color:white;border:2px solid #fff;border-radius:12px;text-align:center;touch-action:pan-y";
+  const note=document.createElement("div");
+  note.textContent=jp?"画像を保存して、Xの投稿に添付できます。":"Save the image, then attach it to your X post.";
+  panel.appendChild(note);
+  let imageURL="";
+  try{if(job.canvas)imageURL=job.canvas.toDataURL("image/png");}catch(e){}
+  if(imageURL){
+    const image=document.createElement("img");image.src=imageURL;image.alt=jp?"リザルト画像":"Result image";
+    image.style.cssText="width:100%;max-height:46cqh;object-fit:contain;user-select:auto;-webkit-user-select:auto;-webkit-touch-callout:default";
+    panel.appendChild(image);
+    const save=document.createElement("a");save.href=imageURL;save.download="tokusatsu-cameraman-result.png";save.textContent=jp?"画像を保存":"Save image";
+    save.style.cssText="display:block;padding:10px;background:white;color:#031643;border-radius:24px;text-decoration:none";
+    panel.appendChild(save);
+    const hint=document.createElement("small");hint.textContent=jp?"保存できない場合は画像を長押し":"If download fails, touch and hold the image.";panel.appendChild(hint);
+  }else{
+    note.textContent=jp?"画像を作成できませんでした。テキストで投稿できます。":"Could not create the image. You can still post the text.";
+  }
+  const link=document.createElement("a");link.href="https://twitter.com/intent/tweet?text="+encodeURIComponent(job.text);link.target="_blank";link.rel="noopener noreferrer";
+  link.textContent=jp?"Xにテキスト投稿":"Post text on X";link.style.cssText="display:block;padding:10px;background:white;color:#031643;border-radius:24px;text-decoration:none";
+  panel.appendChild(link);
+  const close=document.createElement("button");close.type="button";close.textContent=jp?"閉じる":"Close";close.style.cssText="min-height:44px;border:1px solid #fff;color:white;background:#082451;border-radius:24px";
+  close.addEventListener("click",closeShareFallback);panel.appendChild(close);box.appendChild(panel);
+  $("resultOverlay").appendChild(box);shareFallback=box;close.focus();
+}
+async function shareResult(){
+  const job=resultShare;
+  if(!job||state!=="result"||job.sharing)return;
+  if(job.pending){toast(job.lang==="ja"?"画像を準備中…もう一度タップしてね":"Preparing image… tap again");return;}
+  job.sharing=true;
+  try{
+    if(job.file&&navigator.share&&navigator.canShare&&navigator.canShare({files:[job.file]})){
+      await navigator.share({text:job.text,files:[job.file]});
       return;
     }
-    if(blob){
-      var a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "tokusatsu-cameraman-result.png";
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
-      toast(STR[lang].toastDl);
-    }
-    window.open("https://twitter.com/intent/tweet?text=" + encodeURIComponent(text), "_blank");
-  }, "image/png");
+  }catch(e){if(e&&e.name==="AbortError")return;}
+  finally{job.sharing=false;}
+  showShareFallback(job);
 }
 
 /* ---------- wiring ---------- */
 $("startBtn").addEventListener("click", startGame);
 $("retryBtn").addEventListener("click", startGame);
 $("toTitleBtn").addEventListener("click", function(){
+  clearResultShare();
   $("resultOverlay").classList.remove("on");
   $("title").classList.remove("hidden");
   state = "title";fever=false;
@@ -1425,6 +1478,7 @@ document.getElementById("stage").addEventListener(tapEvent, function(e){
 if(!window.PointerEvent)$("stage").addEventListener("click",e=>{if(!e.target.closest("button")||e.target.closest("#shutter"))shoot()});
 window.addEventListener("keydown", function(e){
   if(e.code==="Escape"&&$("howtoOverlay").classList.contains("on")){$("howtoClose").click();return}
+  if(shareFallback){if(e.code==="Escape"){e.preventDefault();closeShareFallback();}return;}
   if(e.target.closest&&e.target.closest("button")&&e.target.offsetWidth)return;
   if(e.code === "Space" || e.code === "Enter"){
     e.preventDefault();
