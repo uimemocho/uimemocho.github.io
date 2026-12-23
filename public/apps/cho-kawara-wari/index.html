@@ -137,6 +137,7 @@ button{pointer-events:auto;font-family:inherit;font-weight:700;border:0;cursor:p
     <button id="dGo">この威力で突く</button><button id="dSSS">SSS</button><button id="dPf">超会心で突く</button><button id="dX">閉じる</button>
     <div id="dS" style="margin-top:6px;opacity:.8"></div>
   </div>
+  <div id="shareFallback" class="modal" role="dialog" aria-modal="true" aria-label="結果を共有"><div class="card" style="box-sizing:border-box;text-align:center;max-height:94vh;overflow:auto;touch-action:pan-y"><h3>結果を共有</h3><p id="shareMessage" aria-live="polite"></p><img id="sharePreview" alt="今回の結果画像" hidden style="width:auto;max-width:100%;height:auto;max-height:40vh;object-fit:contain;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto"><button class="btn ghost" id="bShareSave" hidden style="margin:8px 0">画像を保存</button><button class="btn" id="bShareText" style="margin:8px 0">Xに投稿（テキスト）</button><button class="btn ghost" id="bShareClose" style="margin-top:8px">とじる</button></div></div>
   <div id="help" class="modal">
     <div class="card">
       <h3>あそびかた</h3>
@@ -716,10 +717,11 @@ function showResult(){
   const best=store.get('best',null), b=$('rBest');
   if(!best||best.cnt==null||G.res.score>best.score){store.set('best',G.res);b.className='tsh new';b.textContent='自己ベスト更新';}
   else{b.className='tsh';b.textContent='自己ベスト '+bestText(best);}
-  show('sRes'); AU.result();
+  show('sRes'); AU.result(); prepareShare();
 }
 function bestText(b){if(!b)return '';const c=fmtCnt(b.cnt!=null?b.cnt:b.tiles||0);return `${b.rk}　${c.n}${c.u}`;}
 function resetWorld(){
+  invalidateShare();
   G.fy=FIST_REST; G.slowT=0; G.endT=0; G._ended=false; G.roll=0; G.rollT=0; G.cb=0; G.shake=0; G.kb=0; G.tiles=0; G.stopped=false; G.resT=-1; G.jit=null; G.pend=null; G.hit=0;
   BG.set(0x060912); BGT.set(0x060912);
   TILES.forEach(t=>t.halves.forEach(h=>{h.live=false;h.m.position.copy(h.base);h.m.rotation.set(0,0,0);h.m.visible=true;}));
@@ -737,7 +739,7 @@ function isUI(e){return e.target.closest&&e.target.closest('button,.modal,#dbg')
 window.addEventListener('pointerdown',e=>{if(isUI(e))return;G.pointer=true;if(G.state==='ready')startCharge();});
 const up=e=>{if(!G.pointer)return;G.pointer=false;releaseCharge();};
 window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
-window.addEventListener('contextmenu',e=>e.preventDefault());
+window.addEventListener('contextmenu',e=>{if(e.target.id!=='sharePreview')e.preventDefault();});
 $('bStart').onclick=async()=>{AU.init();AU.ui();await reqSensors();toReady();};
 $('bRetry').onclick=()=>{AU.ui();toReady();};
 $('bTop').onclick=()=>{AU.ui();resetWorld();G.state='title';show('sTitle');refreshBest();};
@@ -783,8 +785,9 @@ function smashArt(w,h,ult){
   r.dispose();try{r.forceContextLoss();}catch(e){}
   return out;
 }
-async function cardBlob(){
-  try{await document.fonts.load('100px "Dela Gothic One"','超瓦割りSABCDE0123456789万億兆京km枚');await document.fonts.load('900 66px "Noto Sans JP"',RANKS.map(r=>r[1]).join('')+'超瓦割り0123456789.,万億兆京垓枚');await document.fonts.load('700 40px "Zen Kaku Gothic New"','を突破銀河粉砕割った瓦万億兆京垓枚');}catch(e){}
+async function cardBlob(snapshot,seq){
+  const fonts=async()=>{try{await document.fonts.load('100px "Dela Gothic One"','超瓦割りSABCDE0123456789万億兆京km枚');await document.fonts.load('900 66px "Noto Sans JP"',RANKS.map(r=>r[1]).join('')+'超瓦割り0123456789.,万億兆京垓枚');await document.fonts.load('700 40px "Zen Kaku Gothic New"','を突破銀河粉砕割った瓦万億兆京垓枚');}catch(e){}}; let timeout; try{await Promise.race([fonts(),new Promise(resolve=>{timeout=setTimeout(resolve,3000);})]);}finally{clearTimeout(timeout);}
+  if(seq!==shareSeq)return null;
   const W=1080,H=1350,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
   const gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#05070f');gr.addColorStop(1,'#140c22');g.fillStyle=gr;g.fillRect(0,0,W,H);
   for(let i=0;i<260;i++){g.globalAlpha=rnd(.2,.9);g.fillStyle='#fff';const s=rnd(1,3);g.fillRect(rnd(0,W),rnd(0,H),s,s);}g.globalAlpha=1;
@@ -794,27 +797,31 @@ async function cardBlob(){
   g.shadowColor='rgba(0,0,0,.6)';g.shadowOffsetY=6;g.textAlign='left';g.fillStyle='#ffd23f';g.fillText('超',x0,200);g.fillStyle='#fff';g.fillText('瓦割り',x0+w1,200);
   g.textAlign='center';
   g.shadowColor='rgba(0,0,0,0)';g.shadowOffsetY=0;
-  const art=smashArt(1080,560,G.res.ult);
+  const art=smashArt(1080,560,snapshot.ult);
   if(art)g.drawImage(art,0,226);
   else if(fistImg.complete){const fh=420,fw=fh*320/484;g.drawImage(fistImg,W/2-fw/2,250,fw,fh);}
-  g.shadowColor='rgba(0,0,0,.65)';g.shadowOffsetY=10;g.fillStyle='#ffd23f';g.font='250px "Dela Gothic One"';g.fillText(G.res.rk,W/2,935);
-  g.shadowOffsetY=4;g.fillStyle='#fff';g.font='900 66px "Noto Sans JP"';g.fillText(G.res.tt,W/2,1025);
-  const cc=fmtCnt(G.res.cnt);g.font='900 104px "Noto Sans JP"';g.fillStyle='#fff';g.fillText(cc.n+' '+cc.u,W/2,1150);
-  if(G.res.km>0){const f=fmtKm(G.res.km);g.font='700 40px "Zen Kaku Gothic New"';g.fillStyle='rgba(255,255,255,.85)';g.fillText((G.kb===KMAX?'銀河を粉砕':G.res.stage+'を突破')+'　'+f.n+f.u,W/2,1215);}
+  g.shadowColor='rgba(0,0,0,.65)';g.shadowOffsetY=10;g.fillStyle='#ffd23f';g.font='250px "Dela Gothic One"';g.fillText(snapshot.rk,W/2,935);
+  g.shadowOffsetY=4;g.fillStyle='#fff';g.font='900 66px "Noto Sans JP"';g.fillText(snapshot.tt,W/2,1025);
+  const cc=fmtCnt(snapshot.cnt);g.font='900 104px "Noto Sans JP"';g.fillStyle='#fff';g.fillText(cc.n+' '+cc.u,W/2,1150);
+  if(snapshot.km>0){const f=fmtKm(snapshot.km);g.font='700 40px "Zen Kaku Gothic New"';g.fillStyle='rgba(255,255,255,.85)';g.fillText((snapshot.galaxy?'銀河を粉砕':snapshot.stage+'を突破')+'　'+f.n+f.u,W/2,1215);}
   g.shadowColor='rgba(0,0,0,0)';g.font='700 30px "Zen Kaku Gothic New"';g.fillStyle='rgba(255,255,255,.55)';g.fillText(SHARE_URL.replace('https://',''),W/2,1295);
   return await new Promise(r=>c.toBlob(r,'image/png'));
 }
-async function share(){
-  AU.ui(); if(!G.res)return;
-  const cc=fmtCnt(G.res.cnt);
-  const line=`瓦を${cc.n}${cc.u}割った！`+(G.res.km>0?(G.kb===KMAX?'（銀河ごと粉砕）':`（${G.res.stage}まで）`):'');
-  const text=`超瓦割りで${line}\nランク${G.res.rk}「${G.res.tt}」\n${SHARE_URL}\n#超瓦割り #ゲーム開発 #個人開発 #gamedev`;
-  let blob=null;try{blob=await cardBlob();}catch(e){}
-  if(blob){const file=new File([blob],'cho-kawara-wari.png',{type:'image/png'});
-    if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],text});return;}catch(e){if(e&&e.name==='AbortError')return;}}
-    try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='cho-kawara-wari.png';document.body.appendChild(a);a.click();a.remove();}catch(e){}}
-  const a=document.createElement('a');a.href='https://twitter.com/intent/tweet?text='+encodeURIComponent(text);a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();
+let shareSeq=0,shareJob=null,sharePreviewUrl=null;
+function closeShareFallback(){ $('shareFallback').classList.remove('on'); $('sharePreview').removeAttribute('src'); if(sharePreviewUrl){URL.revokeObjectURL(sharePreviewUrl);sharePreviewUrl=null;} }
+function invalidateShare(){ ++shareSeq;shareJob=null;closeShareFallback();$('bShare').textContent='Xに投稿'; }
+function prepareShare(){
+ invalidateShare();const snapshot=Object.freeze({...G.res,galaxy:G.kb===KMAX});const cc=fmtCnt(snapshot.cnt);
+ const line=`瓦を${cc.n}${cc.u}割った！`+(snapshot.km>0?(snapshot.galaxy?'（銀河ごと粉砕）':`（${snapshot.stage}まで）`):'');
+ const text=`超瓦割りで${line}\nランク${snapshot.rk}「${snapshot.tt}」\n${SHARE_URL}\n#超瓦割り #ゲーム開発 #個人開発 #gamedev`;
+ const seq=shareSeq,job={seq,text,loading:true,sharing:false,blob:null,file:null};shareJob=job;$('bShare').textContent='画像準備中…';
+ cardBlob(snapshot,seq).then(blob=>{if(shareJob!==job||seq!==shareSeq)return;job.blob=blob;if(blob&&typeof File!=='undefined'){try{job.file=new File([blob],'cho-kawara-wari.png',{type:'image/png'});}catch(e){}}}).catch(()=>{}).finally(()=>{if(shareJob!==job||seq!==shareSeq)return;job.loading=false;$('bShare').textContent='Xに投稿';});
 }
+function openShareFallback(job){if(shareJob!==job||job.seq!==shareSeq)return;closeShareFallback();const img=$('sharePreview'),save=$('bShareSave');img.hidden=true;save.hidden=true;img.style.display='none';save.style.display='none';$('shareMessage').textContent='画像の準備ができませんでした。テキストで投稿できます。';if(job.blob){try{sharePreviewUrl=URL.createObjectURL(job.blob);img.src=sharePreviewUrl;img.hidden=false;save.hidden=false;img.style.display='inline-block';save.style.display='inline-block';$('shareMessage').textContent='画像を長押し、または保存ボタンで保存してから投稿できます。';}catch(e){}}$('shareFallback').classList.add('on');}
+async function share(){AU.ui();const job=shareJob;if(!job||G.state!=='result'||job.sharing)return;if(job.loading){toast('画像準備中… もう一度押してください');return;}job.sharing=true;try{if(job.file&&navigator.canShare&&navigator.share&&navigator.canShare({files:[job.file]})){await navigator.share({files:[job.file],text:job.text});return;}}catch(e){if(e&&e.name==='AbortError')return;}finally{job.sharing=false;}openShareFallback(job);}
+$('bShareClose').onclick=closeShareFallback;
+$('bShareSave').onclick=()=>{if(!sharePreviewUrl||!shareJob||shareJob.seq!==shareSeq)return;const a=document.createElement('a');a.href=sharePreviewUrl;a.download='cho-kawara-wari.png';document.body.appendChild(a);a.click();a.remove();};
+$('bShareText').onclick=()=>{if(!shareJob||shareJob.seq!==shareSeq)return;const a=document.createElement('a');a.href='https://twitter.com/intent/tweet?text='+encodeURIComponent(shareJob.text);a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();};
 
 /* ================= LOOP ================= */
 function resize(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();}
