@@ -674,9 +674,26 @@ function updateWave(dt){
 let shake=0, camKick=0;
 function addShake(a){ shake=Math.min(1.6,shake+a); }
 const camBase=new THREE.Vector3(), camLook=new THREE.Vector3();
+let camAdv=0, camAdvT=0, frontT=0;
+function frontZ(){ // frontmost rock surface in the central window (local coords)
+  let m=-1e9,cols=0,hit=0; const {f,NX,NZ,NY,nx,nz}=R;
+  const x0=Math.max(0,nx-Math.round(2.4/S)), x1=Math.min(NX-1,nx+Math.round(2.4/S));
+  const y0=Math.round(1/S), y1=Math.min(NY-1,Math.round(Math.max(2,R.cy*1.4)/S));
+  for(let iy=y0;iy<=y1;iy+=2)for(let ix=x0;ix<=x1;ix+=2){ cols++;
+    for(let iz=NZ-1;iz>=0;iz--){ if(f[ix+NX*(iz+NZ*iy)]>0){ hit++; const z=(iz-nz)*S; if(z>m)m=z; break; } } }
+  R.cover=cols?hit/cols:0;
+  return m;
+}
+function updateFront(dt){
+  if(!R||dropping) return;
+  frontT-=dt; if(frontT<=0){ frontT=.35;
+    if(R.front0===undefined) R.front0=frontZ();
+    const fz=frontZ(); R.centerGone=R.cover<.35; camAdvT=fz<-1e8?0:clamp(R.front0-fz-.6,0,R.rad*1.7); }
+  camAdv+=(camAdvT-camAdv)*Math.min(1,dt*2.5);
+}
 function camTargets(){
   const rad=R?R.rad:5;
-  camBase.set(0,2.0+rad*.06,rad*0.95+7);
+  camBase.set(0,2.0+rad*.06,rad*0.95+7-camAdv);
   camLook.set(0,(R?R.cy:3.6)*.95,0);
 }
 function updateCamera(dt,t){
@@ -828,23 +845,30 @@ function marchHit(nx,ny){
   ndc.set(nx,ny); ray.setFromCamera(ndc,camera);
   const o=ray.ray.origin, d=ray.ray.direction, off=rockGroup.position.y;
   for(let s=1;s<45;s+=S*.5){ const x=o.x+d.x*s,y=o.y+d.y*s-off,z=o.z+d.z*s; if(y<0) break;
-    const i=pointAt(x,y,z); if(i>=0&&R.f[i]>0) return _v.set(x,y+off,z).clone(); }
+    const i=pointAt(x,y,z); if(i>=0&&R.f[i]>0){ const p=_v.set(x,y+off,z).clone(); p.d=s; return p; } }
   return null;
 }
 function findTarget(side){
-  for(let k=0;k<10;k++){
+  // sample rays (mostly the hand's half, some over the whole screen) and prefer the nearest surface,
+  // so punches erode what is in front instead of vanishing into holes already dug
+  const hits=[];
+  for(let k=0;k<20;k++){
     let nx,ny;
-    if(side==='U'){ nx=rand(-.3,.3); ny=rand(-.55,-.1); }
-    else { nx=side==='L'?rand(-.75,.12):rand(-.12,.75); ny=rand(-.3,.5); }
-    const p=marchHit(nx,ny); if(p) return p;
+    if(k>=14){ nx=rand(-.95,.95); ny=rand(-.7,.75); }
+    else if(side==='U'){ nx=rand(-.4,.4); ny=rand(-.6,-.05); }
+    else { nx=side==='L'?rand(-.85,.15):rand(-.15,.85); ny=rand(-.4,.6); }
+    const p=marchHit(nx,ny); if(p) hits.push(p);
   }
-  // fallback: a visible alive cell on screen
-  const off=rockGroup.position.y;
-  for(let k=0;k<400;k++){ const i=(Math.random()*R.N)|0; if(!(R.f[i]>0)) continue;
+  if(hits.length){ hits.sort((a,b)=>a.d-b.d); const n=Math.max(1,Math.ceil(hits.length*.3)); return hits[(Math.random()*n)|0]; }
+  // fallback: the exposed point nearest to the camera (prefer on-screen)
+  const off=rockGroup.position.y; let best=null,bd=1e9,bestAny=null,bda=1e9;
+  for(let k=0;k<3000;k++){ const i=(Math.random()*R.N)|0; if(!(R.f[i]>0)) continue;
+    if(R.f[i+1]>0&&R.f[i-1]>0&&R.f[i+R.NX]>0&&R.f[i-R.NX]>0&&R.f[i+R.NX*R.NZ]>0) continue;
     const ix=i%R.NX,iz=((i/R.NX)|0)%R.NZ,iy=(i/(R.NX*R.NZ))|0;
-    _v.set((ix-R.nx)*S,iy*S+off,(iz-R.nz)*S); const q=_v.clone().project(camera);
-    if(Math.abs(q.x)<.9&&Math.abs(q.y)<.85&&q.z<1) return _v.clone(); }
-  return null;
+    const p=new THREE.Vector3((ix-R.nx)*S,iy*S+off,(iz-R.nz)*S), d=p.distanceTo(camera.position);
+    if(d<bda){bda=d;bestAny=p;}
+    const q=p.clone().project(camera); if(Math.abs(q.x)<1.05&&Math.abs(q.y)<1.05&&q.z<1&&d<bd){bd=d;best=p;} }
+  return best||bestAny;
 }
 function callout(txt,big,rb){ const c=$('call'); c.textContent=txt; c.className='tx'+(big?' big':'')+(rb?' rb':''); void c.offsetWidth; c.classList.add('on'); }
 
@@ -909,7 +933,7 @@ function nextRock(){
   misses=0;
   rockNo++;
   buildRock(Math.min(2.2,R.scale*1.18));
-  rockGroup.position.y=45; dropping=true; dropV=0;
+  rockGroup.position.y=45; dropping=true; dropV=0; camAdvT=0;
   callout('次の岩',false);
 }
 function updateDrop(dt){
@@ -932,8 +956,8 @@ function updateHud(){
 
 /* ---------- flow ---------- */
 const RANKS=[
-  [0,'E','素振り見習い'],[150,'D','石割り小僧'],[320,'C','岩砕き'],[550,'B','剛拳'],
-  [850,'A','鉄拳の主'],[1250,'S','山穿ち'],[1800,'SS','天衝く拳'],[2600,'SSS','拳の頂']];
+  [0,'E','素振り見習い'],[200,'D','石割り小僧'],[450,'C','岩砕き'],[800,'B','剛拳'],
+  [1250,'A','鉄拳の主'],[1800,'S','山穿ち'],[2600,'SS','天衝く拳'],[3600,'SSS','拳の頂']];
 function rankOf(t){ let r=RANKS[0]; for(const x of RANKS) if(t>=x[0]) r=x; return r; }
 function show(id,on){ $(id).classList.toggle('hide',!on); }
 function toTitle(){
@@ -1109,8 +1133,9 @@ function loop(now){
     updateHud(); }
   spawnBudget=250;
   if(R){ if(R.conn&&now-R.connT>90){ R.connT=now; checkConnect(); } remeshDirty();
-    if((playing)&&!dropping&&R.count<R.initial*.1) nextRock(); }
-  updateDrop(dt); updateWave(dt); updateDebris(dt);
+    if(playing&&!dropping){ const left=R.count/R.initial;
+      if(left<.25||(left<.5&&R.centerGone)) nextRock(); } }
+  updateDrop(dt); updateFront(rdt); updateWave(dt); updateDebris(dt);
   updatePoints(grit,dt,.4); updatePoints(dust,dt,1.6); updatePoints(sparks,dt,2.2); updateFx(dt);
   updateCamera(rdt,t); updateHands(rdt,t);
   sun.position.set(camera.position.x+10,16,camera.position.z+12); sun.target.position.set(0,2,0);
