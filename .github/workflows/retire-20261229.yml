@@ -1,0 +1,34 @@
+name: Retire Potechi Shock and 15 test builds
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/retire-20261229.yml']
+permissions:
+  contents: write
+jobs:
+  retire:
+    if: github.event.before == '8f4de3c7766906cad618b4f3ebbf7aec453d99e6' && github.repository == 'uimemocho/uimemocho.github.io'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Remove only the selected published files
+        run: |
+          set -eu
+          python3 - <<'PY'
+          import json, pathlib, subprocess
+          f = pathlib.Path('data/projects.json')
+          items = json.loads(f.read_text())
+          keep = [i for i in items if i['slug'] != 'potechi-shock']
+          assert len(keep) == 104 and len(items) == 105
+          tests = 'cho-gyurareru cho-kawara-wari cho-tsuihai hado-no-kiwami hae-tsumami hogu-hogu-cheese kakusan-billiards kakusan-darts kakusan-reversi ken-no-itadaki norinori-ponpon-loading norinori-ponpon-rank sakin-sagashi shin-kakusan-reversi shinya-chakushin'.split()
+          paths = ['public/apps/' + s + '-test' for s in tests]
+          paths += ['public/apps/potechi-shock','public/project-thumbnails/catalog/potechi-shock.webp','public/project-thumbnails/potechi-shock.webp']
+          data = json.dumps(keep, ensure_ascii=False, indent=2) + '\n'
+          assert all(p[6:] not in data for p in paths)
+          assert len(subprocess.check_output(['git','ls-files','--',*paths]).splitlines()) == 41
+          subprocess.run(['git','rm','-r','--',*paths],check=True)
+          f.write_text(data)
+          PY
+          git add data/projects.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Remove Potechi Shock, its thumbnails and 15 retired test builds'
+          git push origin HEAD:main
