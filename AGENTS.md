@@ -26,6 +26,24 @@ publish a debug test build and let the user check it in a browser:
 - Report the test URL. Overwrite production (debug hidden, production storage
   keys, catalog `updatedAt`) only after the user explicitly says to publish to
   production.
+- After production is live and verified, the test build is no longer needed.
+  Propose removing `public/apps/<slug>-<suffix>/`, so old test builds do not
+  accumulate. Keep `finger-power-store`: it is the in-store build, not a test.
+
+## Start from the latest GitHub state
+
+GitHub `main` is the source of truth. Local working folders (including the Mac
+production folders) may be older: the 2026-12-29 cleanup was committed directly to
+`main` and was not synced to them.
+
+- Before starting work, fetch the latest `main` and compare it with the local copy.
+- Never overwrite the repository with an older local folder or build. Check the
+  diff before each push: it must contain only the intended changes.
+- Do not bring back the works and test builds removed on 2026-12-29 (`potechi-shock`,
+  21 test/preview folders) unless the user asks for it.
+- Do not undo the 2026-12-29 size reductions. When updating `hokusai`,
+  `ginbukuro-maker` or `hokusai-karuta`, start from the version on `main`, which
+  uses external lossless WebP / MP3 files, not from an older PNG/Base64 version.
 
 ## Production layout
 
@@ -39,11 +57,39 @@ publish a debug test build and let the user check it in a browser:
 - `.github/workflows/pages.yml` assembles the root site and `public/` into `_site`
   and deploys Pages on main pushes. A root `apps/` directory is not the source path.
 
+## File size and assets (standing user request)
+
+Keep apps light, but never at the expense of art quality, sound quality, effects
+or controls.
+
+- Prefer WebP for images, lossless where needed. Keep the resolution, colors and
+  alpha channel of transparent images.
+- Avoid embedding large images or audio as Base64. Consider external files in the
+  app folder, referenced by relative paths. Small apps stay single-file HTML.
+- Do not publish unused assets, duplicates or development files.
+- Consider load time and runtime cost on iPhone 11 Safari.
+- When publishing, check and report the size of the app and of the whole site:
+  `du -sh public/apps/<slug> public`. GitHub Pages allows 1 GB; the site was
+  191.0 MB on 2026-12-29.
+
+Size targets per app (guidelines, not hard limits; if an app exceeds its target,
+report the size and the main cause):
+
+| Type | Target |
+| --- | --- |
+| Simple tool | 500 KB or less |
+| Mini game | 1 MB or less |
+| Game with images/audio | 3 MB or less |
+| Rich 3D / horror game | 5 MB or less |
+| Large work | 10 MB or less |
+
 ## End-to-end publication
 
-1. Inspect current repository instructions, catalog schema and workflows.
+1. Fetch the latest `main`, then inspect current repository instructions, catalog
+   schema and workflows.
 2. Prepare the complete app, catalog entry and thumbnail. Check asset paths under
-   `/apps/<slug>/`, mobile portrait layout and iPhone Safari-compatible interactions.
+   `/apps/<slug>/`, mobile portrait layout, iPhone Safari-compatible interactions
+   and the size targets above.
 3. Run checks relevant to the change, then commit/push using an available GitHub
    integration or authenticated git. GitHub browser editing is also authorized as
    fallback if integration writes are unavailable. Do not repeatedly retry an
@@ -52,7 +98,7 @@ publish a debug test build and let the user check it in a browser:
 5. Open the live app and catalog. Check loading, thumbnail, launch link and key
    controls. Test the new app's catalog like button, reload to check persistence,
    undo the test vote and confirm that the undo also persists.
-6. Report the live URL and actual verification outcome. A source commit alone is
+6. Report the live URL, app and site size, and actual verification outcome. A source commit alone is
    not publication completion.
 
 ## Shared likes and the existing deployment connection
