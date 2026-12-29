@@ -1,0 +1,65 @@
+name: Retire six previews and optimize three published apps
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/retire-previews.yml']
+permissions:
+  contents: write
+jobs:
+  retire:
+    if: github.event.before == 'ac95f626c187975c51729ee785e26ce708c9a1e4' && github.repository == 'uimemocho/uimemocho.github.io'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Remove only the selected published files
+        run: |
+          set -eu
+          for slug in finger-power-modes nekomori-parfait-festa nekomori-parfait-meow nekomori-parfait-melody nekomori-parfait-round nekomori-parfait-tide; do
+            if grep -q "$slug" data/projects.json; then exit 1; fi
+            file="public/apps/$slug/index.html"
+            grep -qi noindex "$file"
+            git rm -- "$file"
+          done
+          python3 -m venv "$RUNNER_TEMP/img"
+          "$RUNNER_TEMP/img/bin/pip" install --only-binary=:all: Pillow==11.3.0
+          "$RUNNER_TEMP/img/bin/python" - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          import base64, re, io
+          def lossless(b):
+              im=Image.open(io.BytesIO(b)).convert('RGBA')
+              w=io.BytesIO()
+              im.save(w,'WEBP',lossless=True,method=5,quality=75)
+              out=Image.open(io.BytesIO(w.getvalue())).convert('RGBA')
+              assert im.size==out.size and im.convert('RGBa').tobytes()==out.convert('RGBa').tobytes()
+              return w.getvalue()
+          for slug in ['hokusai','ginbukuro-maker','hokusai-karuta']:
+              d=Path('public/apps')/slug
+              if slug=='hokusai':
+                  pngs=list(d.rglob('*.png'))
+                  assert len(pngs)==15
+                  for p in pngs:
+                      dest=p.with_suffix('.webp')
+                      assert not dest.exists()
+                      dest.write_bytes(lossless(p.read_bytes()))
+                      p.unlink()
+                  for p in d.rglob('*'):
+                      if p.suffix in ('.html','.css','.js','.json'):
+                          p.write_bytes(p.read_bytes().replace(b'.png',b'.webp'))
+              else:
+                  p=d/'index.html'
+                  def split(m):
+                      image=m[1]==b'image/png'
+                      name='media-'+str(m.start())+('.webp' if image else '.mp3')
+                      raw=base64.b64decode(m[2],validate=True)
+                      assert not (d/name).exists()
+                      (d/name).write_bytes(lossless(raw) if image else raw)
+                      return name.encode()
+                  data,n=re.subn(rb'data:(image/png|audio/mpeg);base64,([A-Za-z0-9+/=]+)',split,p.read_bytes())
+                  assert n==(5 if slug=='ginbukuro-maker' else 1)
+                  p.write_bytes(data)
+              print(slug,sum(x.stat().st_size for x in d.rglob('*') if x.is_file()))
+          PY
+          git add -A -- public/apps/hokusai public/apps/ginbukuro-maker public/apps/hokusai-karuta
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Retire six previews and losslessly optimize Hokusai, Ginbukuro and Hokusai Karuta'
+          git push origin HEAD:main
