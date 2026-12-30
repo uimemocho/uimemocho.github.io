@@ -151,11 +151,27 @@ test('pickup cycles through the catalog, pauses and distinguishes swipes from ta
     addEventListener(name, fn) { this[name] = fn; }
   };
   class Observer { observe() {} }
-  let timer, selected;
+  let timer, selected, finish, removed;
+  class Slide {
+    naturalWidth = 1200;
+    decode() { return Promise.resolve(); }
+    getAnimations() { return []; }
+    animate(frames, options) {
+      if (this.className === 'outgoing') {
+        assert.equal(options.fill, 'forwards');
+        finish = {};
+        return finish;
+      }
+      return {};
+    }
+    remove() { removed = this; }
+  }
+  nodes.img = new Slide();
+  $('.art').append = image => { nodes.img = image; };
   const { pickupOrder, setupPickup } = runInNewContext(
     app.slice(app.indexOf('function pickupOrder('), app.indexOf('async function init(')) +
       '\n({ pickupOrder, setupPickup })', {
-      $, showDetails(game) { selected = game; }, document: $('document'), dialog: {}, siteStats: {}, matchMedia: () => $('motion'),
+      $, Image: Slide, showDetails(game) { selected = game; }, document: $('document'), dialog: {}, siteStats: {}, matchMedia: () => $('motion'),
       MutationObserver: Observer, IntersectionObserver: Observer,
       setTimeout(fn, ms) { assert.equal(ms, 3000); timer = fn; },
       clearTimeout() { timer = null; }
@@ -169,24 +185,31 @@ test('pickup cycles through the catalog, pauses and distinguishes swipes from ta
     assert.equal(link.href, game.url);
     $('.pickup-card .details').onclick();
     assert.equal(selected, game);
-    timer();
+    const old = nodes.img;
+    const pending = timer();
+    assert.equal(nodes.img, old);
+    await pending;
+    assert.notEqual(nodes.img, old);
+    finish.onfinish();
+    assert.equal(removed, old);
   }
   assert.equal(link.href, order[0].url);
-  function swipe(dx) {
+  async function swipe(dx) {
     link.pointerdown({ isPrimary:true, button:0, pointerId:1, clientX:120, clientY:30 });
     assert.equal(timer, null);
     link.pointerup({ pointerId:1, clientX:120 + dx, clientY:30 });
     let prevented = false;
     link.click({ detail:1, preventDefault() { prevented = true; } });
+    await new Promise(resolve => setImmediate(resolve));
     return prevented;
   }
-  assert.ok(swipe(80));
+  assert.ok(await swipe(80));
   assert.equal(link.href, order.at(-1).url);
-  assert.ok(swipe(-80));
+  assert.ok(await swipe(-80));
   assert.equal(link.href, order[0].url);
-  assert.equal(swipe(2), false);
+  assert.equal(await swipe(2), false);
   $('.autoplay').onclick();
-  $('.slides').children[2].onclick();
+  await $('.slides').children[2].onclick();
   assert.equal(link.href, order[1].url);
   assert.equal(timer, null);
   $('.autoplay').onclick();

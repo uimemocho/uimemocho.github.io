@@ -346,41 +346,73 @@ function setupPickup(picks) {
   const controls = $('.slides');
   const toggle = $('.autoplay');
   const art = $('.art');
-  const img = art.querySelector('img');
+  let img = art.querySelector('img');
+  let ahead, request = 0, clock = 0;
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const delay = Math.max(2, Number(feature.dataset.intervalSeconds) || 3) * 1000;
   let index = 0, timer, drag, suppressClick = false;
   let paused = motion.matches, visible = true, hovering = false, keyboard = false;
 
-  function schedule() {
-    clearTimeout(timer);
-    if (paused || drag || hovering || keyboard || !visible || document.hidden || dialog.open || siteStats.open) return;
-    timer = setTimeout(() => show(1), delay);
+  function prepare(game) {
+    const image = new Image(1200, 630);
+    image.alt = '';
+    image.draggable = false;
+    image.fetchPriority = 'low';
+    const url = game.pickupImage || game.thumbnail;
+    if (url) image.src = url;
+    return { game, image };
   }
 
-  function show(step) {
-    index = (index + step + picks.length) % picks.length;
-    const game = picks[index];
-    const old = step && !motion.matches && img.naturalWidth && !img.hidden ? img.cloneNode() : null;
-    art.querySelector('.outgoing')?.remove();
-    img.getAnimations().forEach(a => a.cancel());
-    if (old) {
-      old.className = 'outgoing';
-      art.append(old);
-      const options = { duration:280, easing:'ease-out' };
-      old.animate([{transform:'translateX(0)'},{transform:'translateX(' + -100 * step + '%)'}],options).onfinish = () => old.remove();
-      img.animate([{transform:'translateX(' + 100 * step + '%)'},{transform:'translateX(0)'}],options);
-    }
+  function schedule() {
+    clearTimeout(timer);
+    clock++;
+    if (paused || drag || hovering || keyboard || !visible || document.hidden || dialog.open || siteStats.open) return;
+    const next = picks[(index + 1) % picks.length];
+    if (ahead?.game !== next) ahead = prepare(next);
+    timer = setTimeout(() => show(1, clock), delay);
+  }
+
+  async function show(step, autoClock) {
+    const target = (index + step + picks.length) % picks.length;
+    const game = picks[target];
+    if (step) {
+      const id = ++request;
+      clearTimeout(timer);
+      const { image } = ahead?.game === game ? ahead : prepare(game);
+      if (ahead?.image === image) ahead = null;
+      image.fetchPriority = 'high';
+      try {
+        await image.decode();
+      } catch {
+        if (game.pickupImage && game.thumbnail) {
+          image.src = game.thumbnail;
+          try { await image.decode(); } catch { image.hidden = true; }
+        } else image.hidden = true;
+      }
+      if (id !== request || (autoClock !== undefined && autoClock !== clock)) return;
+      index = target;
+      const old = img;
+      img = image;
+      art.querySelector('.outgoing')?.remove();
+      old.getAnimations().forEach(a => a.cancel());
+      if (!motion.matches && old.naturalWidth && !old.hidden && !img.hidden) {
+        old.className = 'outgoing';
+        art.append(img);
+        const options = { duration:280, easing:'ease-out' };
+        // Keep the outgoing frame offscreen until its finish callback removes it.
+        old.animate([{transform:'translateX(0)'},{transform:'translateX(' + -100 * step + '%)'}],
+          { ...options, fill:'forwards' }).onfinish = () => old.remove();
+        img.animate([{transform:'translateX(' + 100 * step + '%)'},{transform:'translateX(0)'}],options);
+      } else old.replaceWith(img);
+    } else if (game.pickupImage) {
+      img.onerror = () => thumbnail(img, game);
+      img.src = game.pickupImage;
+    } else thumbnail(img, game);
     link.href = game.url;
     details.setAttribute('aria-label', game.title + ' の詳細');
     details.onclick = () => showDetails(game);
     $('.feature h3').textContent = game.title;
     $('.feature p').textContent = game.description?.match(/^[^。！？]+[。！？]?/)?.[0] || '';
-    img.hidden = false;
-    if (game.pickupImage) {
-      img.onerror = () => thumbnail(img, game);
-      img.src = game.pickupImage;
-    } else thumbnail(img, game);
     $('.slides .position').textContent = (index + 1) + ' / ' + picks.length;
     if (picks.length > 1) schedule();
   }
