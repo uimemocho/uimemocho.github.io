@@ -1,313 +1,415 @@
-const fallbackProjects = [];
+'use strict';
 
-const grid = document.querySelector("#project-grid");
-const visibleCount = document.querySelector("#visible-count");
-const notice = document.querySelector("#catalog-notice");
-const filterButtons = [...document.querySelectorAll("[data-filter]")];
+const $ = selector => document.querySelector(selector);
+const grid = $('#project-grid');
+const dialog = $('dialog');
+const filters = [...document.querySelectorAll('[data-filter]')];
+const search = $('#search');
+const sort = $('#project-sort');
+const random = $('.random');
+const cards = new Map();
+const number = new Intl.NumberFormat('ja-JP');
+const format = n => n == null ? '—' : number.format(n);
+const normalize = text => text.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 96));
+const dayJST = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+let projects = [];
+let games = [];
+let suggestions = [];
+let shownPicks = '';
+let interacted = false;
+let filter = 'all';
+let counts;
+let toolUses;
+let lifetime;
+let siteDay;
+let weeklyLeaders = [];
+let viewedLeaders = [];
+let viewPeriod;
+let viewsByGame;
+let audience;
+let visitors;
+let detailProject;
+const siteStats = $('#site-stats');
+const preview = location.hostname === '127.0.0.1';
+$('#preview-visits').hidden = !preview;
 
-let projects = fallbackProjects;
-let activeFilter = "all";
-let activeSort = "newest";
-const sortSelect = document.querySelector("#project-sort");
-
-function projectTitle(project) {
-  return project.title || project.name || "Untitled";
+function icon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const use = document.createElementNS(svg.namespaceURI, 'use');
+  svg.setAttribute('class', 'icon');
+  svg.setAttribute('aria-hidden', 'true');
+  use.setAttribute('href', '#' + name);
+  svg.append(use);
+  return svg;
 }
 
-function isPublishedProject(project) {
-  return typeof project.url === "string" && project.url.startsWith("/apps/");
+function showDetails(project) {
+  const img = dialog.querySelector('img');
+  img.hidden = !project.thumbnail;
+  img.onerror = () => { img.hidden = true; };
+  if (project.thumbnail) img.src = project.thumbnail;
+  dialog.querySelector('h2').textContent = project.title;
+  dialog.querySelector('p').textContent = project.description;
+  const game = project.kind === 'game';
+  detailProject = project;
+  dialog.querySelector('small').textContent = game ? 'ゲーム' : 'ツール';
+  drawDetails();
+  const link = dialog.querySelector('a');
+  link.href = project.url;
+  link.replaceChildren(icon(game ? 'play' : 'right'), game ? '今すぐプレイ' : 'ツールを開く');
+  dialog.showModal();
+  dialog.scrollTop = 0;
+}
+for (const popup of [dialog, siteStats]) {
+  popup.querySelector('.close').onclick = () => popup.close();
+  popup.onclick = event => { if (event.target === popup) popup.close(); };
+}
+$('.visits').onclick = $('.stats-link').onclick = () => { drawSiteStats(); siteStats.showModal(); };
+
+function metrics(target, entries) {
+  target.replaceChildren(...entries.flatMap(([name, value]) => {
+    const dt = document.createElement('dt'), dd = document.createElement('dd');
+    dt.textContent = name;
+    dd.textContent = value;
+    return [dt, dd];
+  }));
 }
 
-function sortProjects(items) {
-  return items
-    .map((project, index) => {
-      const value = project.publishedAt || project.updatedAt;
-      const timestamp = typeof value === "string" ? Date.parse(value) : Number.NaN;
-      return { project, index, timestamp };
-    })
-    .sort((left, right) => {
-      if (activeSort === "popular") {
-        const difference = (likeState.get(right.project.slug)?.count || 0)
-          - (likeState.get(left.project.slug)?.count || 0);
-        if (difference) return difference;
-      }
-      const leftHasDate = Number.isFinite(left.timestamp);
-      const rightHasDate = Number.isFinite(right.timestamp);
-      if (leftHasDate && rightHasDate) {
-        const difference = activeSort === "oldest"
-          ? left.timestamp - right.timestamp
-          : right.timestamp - left.timestamp;
-        return difference || left.index - right.index;
-      }
-      if (leftHasDate) return -1;
-      if (rightHasDate) return 1;
-      return left.index - right.index;
-    })
-    .map(({ project }) => project);
-}
-
-function createTextElement(tag, className, text) {
-  const element = document.createElement(tag);
-  if (className) element.className = className;
-  element.textContent = text;
-  return element;
-}
-
-function createCard(project, index, total) {
-  const title = projectTitle(project);
-  const card = document.createElement("article");
-  card.className = "project-card";
-  card.id = `project-${project.slug}`;
-
-  const top = document.createElement("div");
-  top.className = "card-top";
-  top.append(
-    createTextElement("span", "number", `${String(index + 1).padStart(2, "0")} / ${String(total).padStart(2, "0")}`),
-    createTextElement("span", `type type-${project.kind}`, project.kind === "game" ? "ゲーム" : "ツール"),
-  );
-
-  const copy = document.createElement("div");
-  copy.className = "card-copy";
-  copy.append(
-    createTextElement("h3", "", title),
-  );
-
-  const action = document.createElement("a");
-  action.className = "open-project";
-  action.href = project.url;
-  action.setAttribute("aria-label", `${title} を開く`);
-  action.append(
-    createTextElement("span", "", project.kind === "game" ? "あそぶ" : "つかう"),
-    createTextElement("span", "arrow", "↗"),
-  );
-  action.lastElementChild.setAttribute("aria-hidden", "true");
-
-  const visual = document.createElement("div");
-  visual.className = "card-visual";
-  const image = document.createElement("img");
-  image.alt = "";
-  image.width = 640;
-  image.height = 400;
-  image.loading = index < 4 ? "eager" : "lazy";
-  image.decoding = "async";
-  function showThumbnailFallback() {
-    visual.classList.add("image-unavailable");
-    image.hidden = true;
-    visual.append(createTextElement("span", "visual-fallback", title));
+// Visibility only. All plays count towards ranking from the first interaction.
+const minimum = { total: 100, week: 10, today: 10, views: 100 };
+function drawDetails() {
+  const { slug, kind } = detailProject;
+  const tool = kind === 'tool';
+  const activity = (tool ? toolUses : counts)?.get(slug);
+  const label = tool ? '利用' : 'プレイ';
+  const items = [];
+  const add = (name, count) => items.push([name, format(count) + '回']);
+  if (activity?.total >= minimum.total) {
+    const { total, week, today } = activity;
+    add('累計' + label, total);
+    if (week >= minimum.week && week !== total) add('直近7日の' + label, week);
+    if (today >= minimum.today && today !== week && today !== total) add('本日の' + label, today);
   }
-  image.addEventListener("error", showThumbnailFallback, { once: true });
-  if (project.thumbnail) image.src = project.thumbnail;
-  else showThumbnailFallback();
-  visual.append(image);
-  const body = document.createElement("div");
-  body.className = "card-body";
-  const controls = document.createElement("div");
-  controls.className = "card-controls";
-  const details = createTextElement("button", "project-details-button", "詳細");
-  details.type = "button";
-  details.setAttribute("aria-label", `${title} の詳細`);
-  details.setAttribute("aria-haspopup", "dialog");
-  details.addEventListener("click", () => openProjectDetails(project));
-  const like = document.createElement("button");
-  like.type = "button";
-  like.className = "like-project";
-  like.dataset.slug = project.slug;
-  like.setAttribute("aria-label", `${title} にいいね`);
-  like.setAttribute("aria-pressed", "false");
-  like.append(createTextElement("span", "like-heart", "♡"), createTextElement("span", "like-count", "—"));
-  like.firstElementChild.setAttribute("aria-hidden", "true");
-  like.disabled = true;
-  like.title = "いいね数を読み込み中";
-  like.addEventListener("click", () => toggleLike(project.slug));
-  controls.append(details, like);
-  body.append(top, copy, controls, action);
-  card.append(visual, body);
-  return card;
+  const note = $('#preview-plays');
+  note.hidden = !preview || !items.length;
+  note.textContent = label + '回数はローカルでの操作分です。';
+
+  const totalViews = lifetime?.views?.[slug];
+  const weekViews = !tool && viewsByGame?.[slug];
+  if (totalViews >= minimum.views) {
+    const asOf = lifetime.end.slice(5).replace('-', '/');
+    add('累計ページ表示（' + asOf + 'まで）', totalViews);
+  }
+  if (weekViews >= minimum.views && (!totalViews || weekViews < totalViews)) {
+    add('ページ表示（' + (viewPeriod || '昨日までの7日間') + '）', weekViews);
+  }
+  const box = $('#game-stats');
+  box.hidden = !items.length;
+  metrics(box, items);
 }
 
-const projectDialog = document.querySelector("#project-dialog");
-const dialogLike = projectDialog.querySelector(".like-project");
-dialogLike.addEventListener("click", () => toggleLike(dialogLike.dataset.slug));
-projectDialog.querySelector(".dialog-close").addEventListener("click", () => projectDialog.close());
-projectDialog.addEventListener("click", (event) => {
-  if (event.target !== projectDialog) return;
-  const bounds = projectDialog.getBoundingClientRect();
-  if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) projectDialog.close();
-});
+function drawSiteStats() {
+  const label = $('#reach');
+  label.replaceChildren('利用状況');
+  if (audience?.users >= 10000) {
+    const amount = document.createElement('strong');
+    amount.textContent = format(Math.floor(audience.users / 10000)) + '万人';
+    label.replaceChildren(amount, 'が利用');
+  }
+  $('#audience').hidden = !audience;
+  if (audience) {
+    $('#audience-range').textContent = audience.start.replaceAll('-', '/') + ' – ' + audience.end.replaceAll('-', '/') + '　GA4';
+    metrics($('#audience dl'), [['アクティブユーザー', format(audience.users) + '人'], ['ページ表示', format(audience.views) + '回']]);
+  }
+  const visitCount = key => visitors ? format(visitors[key]) + '人' : '—';
+  metrics($('#visitors'), [['本日', visitCount('today')], ['累計（延べ）', visitCount('total')]]);
+}
 
-function openProjectDetails(project) {
-  const title = projectTitle(project);
-  const image = projectDialog.querySelector(".dialog-thumbnail");
-  image.hidden = !project.thumbnail;
-  image.onerror = () => { image.hidden = true; };
-  if (project.thumbnail) image.src = project.thumbnail;
-  else image.removeAttribute("src");
-  projectDialog.querySelector("#dialog-title").textContent = title;
-  const type = projectDialog.querySelector(".type");
-  type.textContent = project.kind === "game" ? "ゲーム" : "ツール";
-  type.className = `type type-${project.kind}`;
-  projectDialog.querySelector(".dialog-description").textContent = project.description || "説明を準備中です。";
-  dialogLike.dataset.slug = project.slug;
-  dialogLike.setAttribute("aria-label", `${title} にいいね`);
-  const action = projectDialog.querySelector(".open-project");
-  action.href = project.url;
-  action.setAttribute("aria-label", `${title} を開く`);
-  action.firstElementChild.textContent = project.kind === "game" ? "あそぶ" : "つかう";
-  projectDialog.querySelector(".dialog-status").textContent = likesStatus.textContent;
-  updateLikeButtons();
-  projectDialog.showModal();
-  projectDialog.scrollTop = 0;
-  projectDialog.querySelector("#dialog-title").focus({ preventScroll: true });
+function thumbnail(img, project) {
+  img.onerror = () => { img.hidden = true; };
+  if (project.thumbnail) img.src = project.thumbnail;
+  else img.hidden = true;
+}
+
+function card(project, index) {
+  if (cards.has(project.slug)) return cards.get(project.slug);
+  const node = $('#card').content.firstElementChild.cloneNode(true);
+  node.id = 'project-' + project.slug;
+  node.querySelector('a').href = project.url;
+  const img = node.querySelector('img');
+  if (index < 5) img.loading = 'eager';
+  thumbnail(img, project);
+  node.querySelector('h3').textContent = project.title;
+  const details = node.querySelector('.details');
+  details.setAttribute('aria-label', project.title + ' の詳細');
+  details.onclick = () => showDetails(project);
+  cards.set(project.slug, node);
+  return node;
+}
+
+function score(project, key) {
+  return counts?.get(project.slug)?.[key] || 0;
 }
 
 function render() {
-  const visible = sortProjects(activeFilter === "all"
-    ? projects
-    : projects.filter((project) => project.kind === activeFilter));
-  grid.replaceChildren(...visible.map((project, index) => createCard(project, index, projects.length)));
-  visibleCount.textContent = String(visible.length).padStart(2, "0");
-  updateLikeButtons();
-
-}
-
-sortSelect.addEventListener("change", () => {
-  activeSort = sortSelect.value;
-  render();
-});
-
-// Move existing cards after count updates so expanded descriptions and button
-// focus survive a change in popularity.
-function refreshPopularOrder() {
-  if (activeSort !== "popular") return;
-  const focused = document.activeElement;
-  const visible = sortProjects(projects.filter(project => document.getElementById(`project-${project.slug}`)));
-  visible.forEach((project, index) => {
-    const card = document.getElementById(`project-${project.slug}`);
-    grid.append(card);
-    card.querySelector('.number').textContent = `${String(index + 1).padStart(2, "0")} / ${String(projects.length).padStart(2, "0")}`;
-  });
-  if (focused && grid.contains(focused)) focused.focus({ preventScroll: true });
-}
-
-filterButtons.forEach((button) => {
-  button.addEventListener("click", () => {
-    activeFilter = button.dataset.filter;
-    filterButtons.forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
-    render();
-  });
-});
-
-async function loadProjects() {
-  try {
-    const response = await fetch("/data/projects.json", { cache: "no-store" });
-    if (!response.ok) throw new Error(`Catalog request failed: ${response.status}`);
-    const catalog = await response.json();
-    if (!Array.isArray(catalog)) throw new Error("Catalog is not an array");
-    projects = catalog.filter(isPublishedProject);
-    notice.textContent = "";
-  } catch (error) {
-    projects = fallbackProjects;
-    notice.textContent = "作品情報を読み込めませんでした。時間をおいて再読み込みしてください。";
-    console.warn("Catalog could not be loaded.", error);
+  const query = normalize(search.value.trim());
+  $('.highlights').hidden = !!query;
+  const order = sort.value;
+  const list = projects.filter(p => (filter === 'all' || p.kind === filter) && p.key.includes(query));
+  if (order === 'oldest') list.reverse();
+  if (['today', 'total'].includes(order)) {
+    list.sort((a, b) => score(b, order) - score(a, order) || (a.kind !== b.kind ? (a.kind === 'game' ? -1 : 1) : 0));
   }
-  render();
-  const target = document.getElementById(location.hash.slice(1));
-  if (target) requestAnimationFrame(() => target.scrollIntoView({ block: "center" }));
-  await loadLikes();
+  const focused = document.activeElement;
+  grid.replaceChildren(...list.map(card));
+  if (grid.contains(focused)) focused.focus({ preventScroll: true });
+  $('#visible-count').textContent = list.length + '件';
+  $('#notice').textContent = list.length ? '' : '該当する作品がありません。検索ワードや種類を変えてみてください。';
 }
 
+// Keep the user's place when returning from a game, even without the back/forward cache.
+window.addEventListener('pagehide', () => {
+  history.replaceState({ filter, query: search.value, order: sort.value, y: scrollY }, '');
+});
 
-// Counts and pressed state come from the shared service. Only an anonymous
-// browser identifier is kept locally so repeated taps do not add more votes.
-const likeState = new Map();
-const pendingLikes = new Set();
-let likesEndpoint;
-let visitor;
-let likesReady = false;
-let likesFailed = false;
-const likesStatus = document.querySelector('#likes-status');
-function setLikeStatus(message) {
-  likesStatus.textContent = message;
-  projectDialog.querySelector('.dialog-status').textContent = message;
+function setFilter(value) {
+  filter = value;
+  filters.forEach(button => button.setAttribute('aria-pressed', button.dataset.filter === value));
+  for (const opt of sort.options) {
+    if (['today', 'total'].includes(opt.value)) opt.disabled = !counts || filter === 'tool';
+  }
+  if (sort.selectedOptions[0].disabled) sort.value = 'newest';
 }
+filters.forEach(button => button.onclick = () => { setFilter(button.dataset.filter); render(); });
+sort.onchange = render;
+search.oninput = render;
+document.addEventListener('keydown', event => {
+  if (event.key === '/' && !dialog.open && !siteStats.open && document.activeElement !== search && !event.metaKey && !event.ctrlKey) {
+    event.preventDefault();
+    search.focus();
+  }
+});
+random.onclick = () => {
+  if (games.length) location.assign(games[Math.floor(Math.random() * games.length)].url);
+};
 
-function updateLikeButtons() {
-  document.querySelectorAll('.like-project').forEach(button => {
-    const state = likeState.get(button.dataset.slug);
-    const liked = Boolean(state?.liked);
-    button.setAttribute('aria-pressed', String(liked));
-    button.querySelector('.like-heart').textContent = liked ? '♥' : '♡';
-    button.querySelector('.like-count').textContent = state ? String(state.count) : '—';
-    button.toggleAttribute('data-unavailable', likesFailed);
-    button.disabled = pendingLikes.has(button.dataset.slug) || (!likesReady && !likesFailed);
-    button.title = likesReady ? (liked ? 'いいねを取り消す' : 'いいね') : 'いいねを再読み込み';
+function renderRanking() {
+  const daily = games.filter(p => score(p, 'today') > 0)
+    .sort((a, b) => score(b, 'today') - score(a, 'today'));
+  const today = daily.length >= 5;
+  const weekly = weeklyLeaders.length >= 5;
+  const viewed = viewedLeaders.length >= 5;
+  const ranked = today ? daily : weekly ? weeklyLeaders : viewed ? viewedLeaders : suggestions;
+  const hasRanks = today || weekly || viewed;
+  $('#ranking-title').textContent = hasRanks ? '人気ランキング' : 'おすすめ';
+  const basis = today ? '本日 · プレイ順' : weekly ? '7日間 · プレイ順'
+    : viewed ? (viewPeriod || '7日間') + ' · 閲覧順' : '日替わり';
+  $('.basis').textContent = (document.body.hasAttribute('data-sample') ? '見本 · ' : '') + basis;
+  let rank;
+  const rows = ranked.slice(0, 5).map((project, i) => {
+    const link = document.createElement('a');
+    link.className = 'rank-row';
+    link.href = project.url;
+    const img = document.createElement('img');
+    img.alt = '';
+    thumbnail(img, project);
+    const title = document.createElement('span');
+    title.textContent = project.title;
+    if (hasRanks) {
+      if (!today || !i || score(project, 'today') !== score(ranked[i - 1], 'today')) rank = i + 1;
+      const position = document.createElement('b');
+      position.textContent = String(rank).padStart(2, '0');
+      link.append(position);
+    }
+    link.append(img, title);
+    const item = document.createElement('div');
+    item.className = 'rank-item';
+    const info = document.createElement('button');
+    info.setAttribute('aria-label', project.title + ' のランキング詳細');
+    info.setAttribute('aria-haspopup', 'dialog');
+    info.append(icon('info'));
+    info.onclick = () => showDetails(project);
+    item.append(link, info);
+    return item;
   });
+  const focused = document.activeElement;
+  const focus = focused.closest('.rank-item')?.querySelector('a').href;
+  const leaders = $('#leaders');
+  const key = rows.map(row => row.querySelector('a').href + row.textContent).join('|');
+  if (key === leaders.dataset.order) return;
+  leaders.dataset.order = key;
+  leaders.replaceChildren(...rows);
+  if (focus) rows.find(row => row.querySelector('a').href === focus)?.querySelector(focused.localName)?.focus({ preventScroll: true });
 }
 
-async function likesRequest(route, body) {
-  const response = await fetch(likesEndpoint + route, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ visitor, ...body }),
-    signal: AbortSignal.timeout(10000),
-  });
-  if (!response.ok) throw new Error('Likes unavailable');
+async function json(path) {
+  const response = await fetch(path, { signal: AbortSignal.timeout(6000), credentials: 'same-origin' });
+  if (!response.ok) throw new Error(path);
   return response.json();
 }
 
-async function loadLikes() {
+// Date only, no persistent visitor ID. Serialize concurrent tabs where supported.
+async function visit(endpoint, day, previewId) {
+  const key = 'uimemocho:visit-day';
+  const stamp = previewId ? previewId + '/' + day : day;
+  async function register() {
+    try {
+      if (localStorage.getItem(key) === stamp) return false;
+      const res = await fetch(endpoint + '/visits', {
+        method: 'POST', body: day, credentials: 'omit', signal: AbortSignal.timeout(5000),
+      });
+      if (!res.ok) return false;
+      localStorage.setItem(key, stamp);
+      return true;
+    } catch { return false; }
+  }
   try {
-    if (!visitor) {
-      try { visitor = localStorage.getItem('uimemocho-like-visitor'); } catch { /* Storage may be disabled. */ }
-      if (!visitor || !/^[0-9a-f-]{36}$/.test(visitor)) {
-        visitor = crypto.randomUUID();
-        try { localStorage.setItem('uimemocho-like-visitor', visitor); } catch { /* Keep it in this session. */ }
+    return navigator.locks ? await navigator.locks.request(key, register) : await register();
+  } catch { return false; }
+}
+
+let busy = false;
+let endpoint;
+async function refresh() {
+  if (busy || document.hidden) return;
+  busy = true;
+  try {
+    if (!endpoint) {
+      endpoint = new URL((await json('/data/likes.json')).endpoint).origin;
+      if (location.origin !== 'https://uimemocho.github.io' && endpoint !== location.origin) {
+        endpoint = undefined;
+        throw new Error('Local preview requires local counters');
       }
     }
-    if (!likesEndpoint) {
-      const configResponse = await fetch('/data/likes.json');
-      if (!configResponse.ok) throw new Error('Likes configuration unavailable');
-      const config = await configResponse.json();
-      const endpoint = new URL(config.endpoint);
-      if (endpoint.protocol !== 'https:') throw new Error('Invalid likes endpoint');
-      likesEndpoint = endpoint.origin;
+    const data = await json(endpoint + '/plays');
+    counts = new Map(data.counts.map(row => [row.slug, row]));
+    toolUses = new Map((data.uses || []).map(row => [row.slug, row]));
+    if (data.lifetime?.views && data.lifetime.end) lifetime = data.lifetime;
+    siteDay = data.day;
+    if (data.summary?.start === '2026-01-01' && data.summary.users >= (audience?.users || 0)) {
+      audience = data.summary;
     }
-    const state = await likesRequest('/state', {});
-    projects.forEach(project => likeState.set(project.slug, {
-      count: state.counts[project.slug] || 0,
-      liked: state.liked.includes(project.slug),
-    }));
-    likesReady = true;
-    likesFailed = false;
-    setLikeStatus('');
-    document.querySelectorAll('.like-project').forEach(b => b.removeAttribute('data-unavailable'));
+    visitors = data.visitors;
+    const bySlug = new Map(games.map(g => [g.slug, g]));
+    viewedLeaders = (data.viewed || []).map(slug => bySlug.get(slug)).filter(Boolean);
+    viewPeriod = data.viewPeriod;
+    viewsByGame = data.viewsByGame;
+    recommend(data.popular, siteDay);
+    const current = visitors;
+    visit(endpoint, siteDay, data.previewId).then(added => {
+      if (added && visitors === current) {
+        visitors.today++;
+        visitors.total++;
+        drawSiteStats();
+      }
+    });
   } catch {
-    likesReady = false;
-    likesFailed = true;
-    setLikeStatus('いいねを読み込めませんでした。♡ を押すと再読み込みします。');
-    document.querySelectorAll('.like-project').forEach(b => b.setAttribute('data-unavailable', ''));
-  }
-  updateLikeButtons();
-  refreshPopularOrder();
-}
-
-async function toggleLike(slug) {
-  if (!likesReady) { await loadLikes(); return; }
-  if (pendingLikes.has(slug)) return;
-  const previous = likeState.get(slug) || { count: 0, liked: false };
-  pendingLikes.add(slug);
-  updateLikeButtons();
-  try {
-    const state = await likesRequest('/likes', { slug, liked: !previous.liked });
-    likeState.set(slug, { count: state.count, liked: state.liked });
-    setLikeStatus('');
-  } catch {
-    setLikeStatus('いいねを保存できませんでした。もう一度お試しください。');
+    counts = toolUses = visitors = undefined;
+    viewsByGame = undefined;
+    viewedLeaders = [];
+    recommend([], dayJST());
   } finally {
-    pendingLikes.delete(slug);
-    updateLikeButtons();
-    refreshPopularOrder();
+    busy = false;
   }
+  renderRanking();
+  const sorted = ['total', 'today'].includes(sort.value);
+  setFilter(filter);
+  if (sorted) render();
+  drawSiteStats();
+  if (dialog.open) drawDetails();
 }
 
-loadProjects();
+// games is already newest-first. Keep a new release and a daily discovery
+// alongside the weekly and daily leaders, even with sparse analytics.
+function recommend(popular = [], day) {
+  const bySlug = new Map(games.map(p => [p.slug, p]));
+  const weekly = popular.map(slug => bySlug.get(slug)).filter(Boolean);
+  weeklyLeaders = weekly;
+  const today = games.filter(p => score(p, 'today')).sort((a, b) => score(b, 'today') - score(a, 'today'));
+  const offset = Math.floor(Date.parse(day) / 86400000) % Math.max(1, games.length);
+  const discovery = [...games.slice(offset), ...games.slice(0, offset)];
+  const picks = [...new Set([
+    games[0], weekly[0] || viewedLeaders[0], today[0], weekly[1] || viewedLeaders[1], discovery[0], weekly[2],
+    ...weekly, ...today, ...games,
+  ].filter(Boolean))].slice(0, 5);
+  suggestions = [...new Set([...weekly, ...today, ...discovery, ...games])];
+  const key = picks.map(p => p.slug).join(',');
+  if (interacted || key === shownPicks) return;
+  shownPicks = key;
+  setupPickup(picks);
+}
+
+function setupPickup(picks) {
+  if (!picks.length) {
+    $('.feature').hidden = true;
+    return;
+  }
+  const link = $('.feature-link');
+  const controls = $('.slides');
+  let index = 0;
+  function show(i) {
+    index = (i + picks.length) % picks.length;
+    const game = picks[index];
+    link.href = game.url;
+    const title = $('.feature h3');
+    title.textContent = game.title;
+    $('.feature p').textContent = game.description?.match(/^[^。！？]+[。！？]?/)?.[0] || '';
+    const img = $('.art img');
+    img.hidden = false;
+    if (game.pickupImage) {
+      img.onerror = () => thumbnail(img, game);
+      img.src = game.pickupImage;
+    } else {
+      thumbnail(img, game);
+    }
+    $('.slides span').replaceChildren(...picks.map((_, j) => {
+      const dot = document.createElement('i');
+      if (j === index) dot.className = 'active';
+      return dot;
+    }));
+  }
+  controls.hidden = picks.length < 2;
+  controls.firstElementChild.onclick = () => { interacted = true; show(index - 1); };
+  controls.lastElementChild.onclick = () => { interacted = true; show(index + 1); };
+  show(0);
+}
+
+async function init() {
+  try {
+    const data = await json('/data/projects.json');
+    projects = data.filter(p => p.url === '/apps/' + p.slug + '/')
+      .map(p => ({ ...p, key: normalize(p.title + ' ' + p.slug + ' ' + p.description) }))
+      .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
+  } catch {
+    $('#notice').textContent = '作品情報を読み込めませんでした。再読み込みしてください。';
+    $('#leaders').textContent = 'ランキングを取得できませんでした。';
+    return;
+  }
+  games = projects.filter(p => p.kind === 'game');
+  random.disabled = !games.length;
+  $('.feature').hidden = !games.length;
+  // A slow counter must never hold up launching a game.
+  recommend([], dayJST());
+  $('.feature').addEventListener('pointerdown', () => { if (shownPicks) interacted = true; });
+  $('.feature').addEventListener('focusin', () => { if (shownPicks) interacted = true; });
+  const saved = history.state;
+  if (saved && filters.some(b => b.dataset.filter === saved.filter)) {
+    search.value = saved.query;
+    setFilter(saved.filter);
+    sort.value = saved.order;
+  }
+  render();
+  const target = document.getElementById(location.hash.slice(1));
+  if (saved?.y) requestAnimationFrame(() => window.scrollTo(0, saved.y));
+  else if (target) requestAnimationFrame(() => target.scrollIntoView({ block: 'center' }));
+  refresh();
+  window.addEventListener('pageshow', event => { if (event.persisted) refresh(); });
+  document.addEventListener('visibilitychange', refresh);
+  setInterval(refresh, 60000);
+  function midnight() {
+    const day = 86400000;
+    setTimeout(() => { refresh(); midnight(); }, day - ((Date.now() + 9 * 3600000) % day) + 500);
+  }
+  midnight();
+}
+init();

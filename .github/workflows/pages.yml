@@ -20,6 +20,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check play tracking
+        run: node --test tests/play-tracking.test.mjs
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Assemble static site
@@ -29,10 +34,17 @@ jobs:
           cp -R data/. _site/data/
           if [ -d public ]; then cp -R public/. _site/; fi
           touch _site/.nojekyll
+          git rev-parse HEAD > _site/revision.txt
+      - name: Select existing game artwork for the catalog
+        run: node scripts/prepare-pickup.mjs _site
       - name: Inject analytics
         env:
           GA_MEASUREMENT_ID: ${{ vars.GA_MEASUREMENT_ID }}
         run: node scripts/inject-analytics.mjs _site
+      - name: Track the first interaction in each published game and tool
+        run: node scripts/inject-plays.mjs _site
+      - name: Validate published catalog
+        run: node scripts/check-publish.mjs _site
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4
         with:

@@ -1,5 +1,7 @@
 # Publishing apps to uimemocho.github.io
 
+See [PUBLISHING.md](PUBLISHING.md) for the shared release commands used by all agents.
+
 ## Standing user preference
 
 When the user asks to publish or register a new game/tool on this site, complete
@@ -96,17 +98,17 @@ report the size and the main cause):
    integration after an established authorization error.
 4. Verify the Pages workflow for the actual commit and its production deployment.
 5. Open the live app and catalog. Check loading, thumbnail, launch link and key
-   controls. Test the new app's catalog like button, reload to check persistence,
-   undo the test vote and confirm that the undo also persists.
+   controls. Confirm the game or tool entry includes a single data-uimemocho-play marker
+   and that the catalog can load the counters. Do not generate artificial votes or plays.
 6. Report the live URL, app and site size, and actual verification outcome. A source commit alone is
    not publication completion.
 
-## Shared likes and the existing deployment connection
+## Play counts and the existing deployment connection
 
 - Production uses the existing Cloudflare Worker `uimemocho-likes` and its existing
   D1 database. Config: `likes-worker/wrangler.jsonc`; frontend: `data/likes.json`.
 - The Worker recognizes newly published catalog slugs automatically, cached for
-  up to 60 seconds. Adding a catalog entry does not require redeploying the Worker.
+  up to 60 seconds. Keep the existing Worker name and frontend endpoint. Adding a catalog entry does not require redeploying the Worker.
 - Worker source changes are tested/deployed by `.github/workflows/likes.yml` using
   the existing Actions repository secret `CLOUDFLARE_API_TOKEN`. This connection
   successfully deployed to production on 2026-11-03.
@@ -115,10 +117,13 @@ report the size and the main cause):
 - If an earlier workflow skipped deployment for missing credentials, rerun the
   latest applicable workflow after connection. A successful job with a skipped
   deploy step is not proof of a production update.
-- Backend checks: `node --test tests/likes-worker.test.mjs`.
+- Local checks: `npm run check:publish` and `npm run preview` (Node 22.13+). After deployment use `npm run verify:live -- <slug>`.
+- Do not add tracking tags to app sources. Pages injects GA4 with the existing
+  GA_MEASUREMENT_ID variable and the first-input counter into listed games and tools.
+  Keep a closing </head> in each game and tool entry. See README.md for details.
 - Never retrieve, print or commit secret values; use the Actions secret in place.
 - Preserve existing votes and the D1 binding. Do not replace shared counts with
-  local-only likes or use another app's slug for a new app.
+  local-only counts or use another app's slug for a new app.
 
 ## Product preferences
 
