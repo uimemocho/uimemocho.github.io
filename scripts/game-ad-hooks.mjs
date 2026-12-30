@@ -1,4 +1,5 @@
 // Only retrofit reviewed result/retry paths. Never infer ad breaks from button text or clicks.
+import { replayGames } from './replay.mjs';
 import preH5 from './pre-h5-games.json' with { type: 'json' };
 const previous = new Set(preH5);
 export const pilot = 'cho-kawara-wari';
@@ -17,6 +18,7 @@ export function integration(project, html) {
   if (result || retry || !previous.has(slug)) {
     throw Error(slug + ': 再挑戦の広告連携が未完了です。PUBLISHING.md の「新作ゲーム」を確認してください。');
   }
+  if (replayGames.includes(slug)) return 'replay';
   return adapters.includes(slug) ? 'adapter' : null;
 }
 

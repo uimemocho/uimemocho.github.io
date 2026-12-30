@@ -105,8 +105,8 @@ Google のサイト確認は `public/ads.txt` を使う。サイト審査と [H5
 | H5_MODE | 未設定または off なら全作品で配信停止。test は超瓦割りの別URLだけ。live で新作全件と指定済みの既存作が対象 |
 | ADSENSE_CLIENT | test / live 時のみ。公開ID（ca-pub- と16桁の数字）。ads.txt との一致を検証 |
 | H5_APPROVED_SITE | Google の承認、配信条件と本番公開指示を確認した後に限り uimemocho.github.io を設定。live で必須 |
-| H5_EXISTING_GAMES | 試遊・承認済み既存作のslugをカンマ区切り。空なら既存作は対象外。新作は登録不要 |
+| H5_EXISTING_GAMES | 試遊・承認済み既存作のslugをカンマ区切り。空なら既存作は対象外。全対応作を試遊して承認を得た場合だけ all を指定。新作は登録不要 |
 | H5_EXCLUDE_GAMES | 除外するslugをカンマ区切り。新旧とも除外が最優先 |
 
-- 既存作の連携は `scripts/game-ad-hooks.mjs` にある。超瓦割り、フィンガーパワー、ドパモン、超年男の原本はそのまま。公開前の試遊と本番反映の指示は [AGENTS.md](AGENTS.md) に従う。test の /apps/cho-kawara-wari-h5-test/ は Google テストモード、保存領域を分離しカタログ・計測から除外。実広告を自分でテストしない。
+- 既存作の連携は `scripts/game-ad-hooks.mjs` にある。既存86作品の原本はそのまま。[対応範囲](H5-COVERAGE.md)も確認する。公開前の試遊と本番反映の指示は [AGENTS.md](AGENTS.md) に従う。test の /apps/cho-kawara-wari-h5-test/ は Google テストモード、保存領域を分離しカタログ・計測から除外。実広告を自分でテストしない。
 - GA4 で game_slug と break_status をイベントスコープのカスタムディメンションに登録する。7日間の再挑戦率（round_retry ÷ round_complete）、1起動あたりのラウンド数（round_complete ÷ game_play）、retry_break_done の内訳と AdSense の実収益を照合する。広告候補を表示回数として扱わない。初回操作のプレイ数は従来どおり1起動1回。

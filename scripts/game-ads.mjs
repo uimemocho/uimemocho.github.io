@@ -1,24 +1,27 @@
+import { patchReplay, installReplay } from './replay.mjs';
 import { integration, pilot, retrofit } from './game-ad-hooks.mjs';
 
 // Serialized only into the selected build. The base game and its save data stay intact.
-export function retryGate({ prepare, place, pause, resume, report, now = Date.now }) {
-  let rounds = 0, busy = false, last = -Infinity, pending = false;
+export function retryGate({ prepare, place, pause, resume, report, history, now = Date.now }) {
+  let rounds = history?.rounds || 0, busy = false, last = history?.last || -Infinity, prepared = false, pending = false;
   function emit(name, status) {
     try { report(name, status); } catch { /* Measurement must never affect retries. */ }
   }
   return {
-    result() {
+    result(replayOnly) {
       if (pending || busy) return;
       pending = true;
       rounds++;
-      emit('round_complete');
-      if (rounds === 1) {
+      if (!replayOnly) emit('round_complete');
+      if (!prepared) {
+        prepared = true;
         try { prepare(); } catch { /* Blocked SDK: keep playing. */ }
       }
     },
     retry(next) {
       if (busy || !pending) return;
       pending = false;
+      history?.save(rounds, last);
       emit('round_retry');
       if (rounds % 3 || now() - last < 180000) return next();
       busy = true;
@@ -29,6 +32,7 @@ export function retryGate({ prepare, place, pause, resume, report, now = Date.no
         busy = false;
         if (showing) {
           last = now();
+          history?.save(rounds, last);
           try { resume(); } catch { /* A broken sound device must not block play. */ }
         }
         emit('retry_break_done', status || 'unknown');
@@ -98,7 +102,18 @@ function localProvider() {
 function install(slug, createGate, provider) {
   if (window !== window.top || window.uimemochoAds) return;
   let hooks, paused = false, busy = false;
+  // This particular game's retry reloads its document.
+  let history;
+  if (slug === 'shanai-portal') {
+    try {
+      const key = 'h5-retry:' + slug;
+      const saved = JSON.parse(sessionStorage.getItem(key) || '{}');
+      history = { rounds: Number(saved.rounds), last: Number(saved.last),
+        save(rounds, last) { try { sessionStorage.setItem(key, JSON.stringify({rounds,last})); } catch {} } };
+    } catch {}
+  }
   const gate = createGate({
+    history,
     ...provider(() => hooks?.sound?.() ?? false),
     pause() {
       paused = true;
@@ -114,10 +129,10 @@ function install(slug, createGate, provider) {
   });
   window.uimemochoAds = {
     get paused() { return paused; },
-    result(callbacks) {
+    result(callbacks, replayOnly) {
       if (busy || hooks || typeof callbacks?.pause !== 'function' || typeof callbacks?.resume !== 'function') return;
       hooks = callbacks;
-      gate.result();
+      gate.result(replayOnly);
     },
     retry(next) {
       if (busy) return true;
@@ -146,9 +161,11 @@ export function attachGameAds(html, project, mode, client = '') {
   if (mode !== 'local' && !/^ca-pub-\d{16}$/.test(client)) throw Error('Invalid AdSense client');
   if (mode === 'test' && (project.slug !== pilot || kind !== 'adapter')) throw Error('No isolated H5 test build');
   if (kind === 'adapter') html = retrofit(html, project.slug, mode);
+  if (kind === 'replay') html = patchReplay(html, project.slug);
+  const legacy = kind === 'replay' ? '(' + installReplay + ')("' + project.slug + '");' : '';
   const factory = mode === 'local' ? localProvider.toString()
     : 'audible => (' + googleProvider + ')("' + client + '",' + (mode === 'test') + ',audible)';
-  const snippet = '<script data-uimemocho-h5>(' + install + ')("' + project.slug + '",' + retryGate + ',' + factory + ');</script>';
+  const snippet = '<script data-uimemocho-h5>(' + install + ')("' + project.slug + '",' + retryGate + ',' + factory + ');' + legacy + '</script>';
   if (!/<\/head>/i.test(html)) throw Error('Missing game head');
   const meta = mode === 'live' ? '' : '<meta name="robots" content="noindex,nofollow">';
   return html.replace(/<\/head>/i, tag => meta + snippet + '\n' + tag);

@@ -6,6 +6,7 @@ import worker from '../likes-worker/worker.mjs';
 import projects from '../data/projects.json' with { type: 'json' };
 import { localDB } from './local-db.mjs';
 import { pickupCatalog } from './pickup.mjs';
+import { patchReplay, replayFiles } from './replay.mjs';
 import { attachGameAds } from './game-ads.mjs';
 import { addPlayTracking } from './play-tracking.mjs';
 
@@ -70,6 +71,12 @@ createServer(async (req, res) => {
     if (!direct && !file.startsWith(resolve(root, 'public') + sep)) return send(403);
     let data = await readFile(file);
     const project = entries.get(path);
+    if (process.argv.includes('--ads') && path.endsWith('.js')) {
+      const [, , slug, name] = path.split('/');
+      if (path === '/apps/' + slug + '/' + name && entries.has('/apps/' + slug + '/index.html') && replayFiles(slug).includes(name)) {
+        data = patchReplay(data.toString(), slug, name);
+      }
+    }
     if (project?.kind === 'game' && process.argv.includes('--ads')) {
       data = attachGameAds(data.toString(), project, 'local');
     }

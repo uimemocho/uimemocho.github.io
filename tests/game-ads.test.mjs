@@ -173,3 +173,45 @@ test('Pages keeps off, test, approval, publisher ID, new games, exclusions and l
     }
   }
 });
+
+import { replayGames, patchReplay, replayFiles } from '../scripts/replay.mjs';
+
+test('legacy builds compile and retry only once after a three-retry break', async () => {
+  for (const slug of replayGames) {
+    const dir = join('public','apps',slug);
+    const html = await readFile(join(dir,'index.html'),'utf8');
+    const project = { slug, kind:'game' };
+    assert.equal(attachGameAds(html, project, 'off'),html);
+    const out = attachGameAds(html,project,'live',client);
+    const code = runtime(out);
+    const parts = [...out.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]);
+    for (const file of replayFiles(slug)) {
+      parts.push(patchReplay(await readFile(join(dir,file),'utf8'),slug,file));
+    }
+    assert.ok(parts.some(part=>part.includes('window.uimemochoReplay?.run') || part.includes('window.uimemochoReplay?.wrap')),slug);
+    for (const part of parts.filter(p=>p.includes('window.uimemochoReplay'))) {
+      try { new Script(part); } catch {
+        execFileSync(process.execPath,['--input-type=module','--check'],{input:part,stdio:'pipe'});
+      }
+    }
+    const muted = { muted:false };
+    const window = {};
+    window.top = window;
+    const document = { querySelectorAll:()=>[muted], createElement:()=>({dataset:{}}),head:{append(){}} };
+    new Script(code).runInNewContext({window,document});
+    let count = 0;
+    const retry = window.uimemochoReplay.wrap(()=>count++);
+    retry();
+    window.adsbygoogle[0].onReady();
+    retry(); retry();
+    const ad = window.adsbygoogle.at(-1);
+    ad.beforeAd();
+    retry();
+    assert.equal(muted.muted,true);
+    assert.equal(count,2);
+    ad.afterAd();
+    ad.adBreakDone({});
+    assert.equal(muted.muted,false);
+    assert.equal(count,3,slug);
+  }
+});

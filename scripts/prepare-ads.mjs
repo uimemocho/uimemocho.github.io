@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
+import { patchReplay, replayFiles } from './replay.mjs';
 import { attachGameAds } from './game-ads.mjs';
 import { integration, pilot } from './game-ad-hooks.mjs';
 
@@ -34,7 +35,7 @@ if (mode !== 'off') {
     const source = test ? join('public', 'apps', slug, 'index.html') : file;
     const html = await readFile(source, 'utf8');
     const type = integration(project, html);
-    if (!test && type !== 'new' && !include.has(slug)) continue;
+    if (!test && type !== 'new' && !include.has(slug) && !(include.has('all') && type)) continue;
     if (!type) throw Error(slug + ': missing H5 integration');
     const game = attachGameAds(html, project, mode, client);
     if (test) {
@@ -42,6 +43,10 @@ if (mode !== 'off') {
       await mkdir(dir);
       await writeFile(join(dir, 'index.html'), game, { flag: 'wx' });
     } else {
+      if (type === 'replay') for (const name of replayFiles(slug)) {
+        const script = join(root, 'apps', slug, name);
+        await writeFile(script, patchReplay(await readFile(script, 'utf8'), slug, name));
+      }
       await writeFile(file, game);
     }
     enabled.push(slug);
