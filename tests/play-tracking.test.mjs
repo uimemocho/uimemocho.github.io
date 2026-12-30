@@ -151,11 +151,11 @@ test('pickup cycles through the catalog, pauses and distinguishes swipes from ta
     addEventListener(name, fn) { this[name] = fn; }
   };
   class Observer { observe() {} }
-  let timer;
+  let timer, selected;
   const { pickupOrder, setupPickup } = runInNewContext(
     app.slice(app.indexOf('function pickupOrder('), app.indexOf('async function init(')) +
       '\n({ pickupOrder, setupPickup })', {
-      $, document: $('document'), dialog: {}, siteStats: {}, matchMedia: () => $('motion'),
+      $, showDetails(game) { selected = game; }, document: $('document'), dialog: {}, siteStats: {}, matchMedia: () => $('motion'),
       MutationObserver: Observer, IntersectionObserver: Observer,
       setTimeout(fn, ms) { assert.equal(ms, 5000); timer = fn; },
       clearTimeout() { timer = null; }
@@ -167,6 +167,8 @@ test('pickup cycles through the catalog, pauses and distinguishes swipes from ta
   const link = $('.feature-link');
   for (const game of order) {
     assert.equal(link.href, game.url);
+    $('.pickup-card .details').onclick();
+    assert.equal(selected, game);
     timer();
   }
   assert.equal(link.href, order[0].url);

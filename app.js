@@ -341,6 +341,8 @@ function setupPickup(picks) {
   if (!picks.length) return;
   const feature = $('.feature');
   const link = $('.feature-link');
+  const card = $('.pickup-card');
+  const details = $('.pickup-card .details');
   const controls = $('.slides');
   const toggle = $('.autoplay');
   const art = $('.art');
@@ -370,6 +372,8 @@ function setupPickup(picks) {
       img.animate([{transform:'translateX(' + 100 * step + '%)'},{transform:'translateX(0)'}],options);
     }
     link.href = game.url;
+    details.setAttribute('aria-label', game.title + ' の詳細');
+    details.onclick = () => showDetails(game);
     $('.feature h3').textContent = game.title;
     $('.feature p').textContent = game.description?.match(/^[^。！？]+[。！？]?/)?.[0] || '';
     img.hidden = false;
@@ -418,10 +422,10 @@ function setupPickup(picks) {
     if (suppressClick && e.detail) e.preventDefault();
     suppressClick = false;
   });
-  link.addEventListener('pointerenter', e => { hovering = e.pointerType === 'mouse'; schedule(); });
-  link.addEventListener('pointerleave', () => { hovering = false; schedule(); });
-  link.addEventListener('focus', () => { keyboard = link.matches(':focus-visible'); schedule(); });
-  link.addEventListener('blur', () => { keyboard = false; schedule(); });
+  card.addEventListener('pointerenter', e => { hovering = e.pointerType === 'mouse'; schedule(); });
+  card.addEventListener('pointerleave', () => { hovering = false; schedule(); });
+  card.addEventListener('focusin', e => { keyboard = e.target.matches(':focus-visible'); schedule(); });
+  card.addEventListener('focusout', () => { keyboard = false; schedule(); });
   feature.addEventListener('keydown', e => {
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault();
