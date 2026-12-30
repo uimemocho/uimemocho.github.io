@@ -35,7 +35,9 @@ for (const slug of targets) {
     assert.match(res.headers.get('Content-Type'), /^image\//);
     assert.ok((await res.arrayBuffer()).byteLength);
   }
-  console.log('OK', p.kind, origin + p.url);
+  const ads = doc.split('data-uimemocho-h5').length - 1;
+  assert.ok(ads <= (p.kind === 'game' ? 1 : 0), slug + ': unexpected H5 runtime');
+  console.log('OK', p.kind, origin + p.url, 'H5', ads ? 'enabled' : 'off');
 }
 const { endpoint } = await (await get('/data/likes.json')).json();
 assert.equal(endpoint, 'https://uimemocho-likes.uimemocho.workers.dev');

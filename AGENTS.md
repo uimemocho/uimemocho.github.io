@@ -131,3 +131,13 @@ report the size and the main cause):
 - No emoji icons; use the established icon system or SVG.
 - Preserve app-specific requirements and existing behavior during publication.
 - Do not add paid services or upgrade plans during routine publication.
+
+## New games and ads
+
+Every new catalog game must include the result and retry callbacks in its
+entry HTML. Implement them as part of the normal release, without asking the
+user for tags, credentials or per-game ad settings. Follow [PUBLISHING.md](PUBLISHING.md#h5-games)
+for pause, mute, restore, standalone fallback, leave and local mock testing.
+Never infer breaks from clicks or add ad SDKs to source files. Do not add new
+slugs to scripts/pre-h5-games.json. Tools are excluded. Leave live ad settings
+unchanged during releases. Run npm run check:publish before committing.

@@ -23,8 +23,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Check play tracking
-        run: node --test tests/play-tracking.test.mjs
+      - name: Check play tracking and game ad integration
+        run: node --test tests/play-tracking.test.mjs tests/game-ads.test.mjs
+      - name: Check catalog and new game retry hooks
+        run: node scripts/check-publish.mjs
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Assemble static site
@@ -43,6 +45,14 @@ jobs:
         run: node scripts/inject-analytics.mjs _site
       - name: Track the first interaction in each published game and tool
         run: node scripts/inject-plays.mjs _site
+      - name: Prepare approved H5 game ads
+        env:
+          ADSENSE_CLIENT: ${{ vars.ADSENSE_CLIENT }}
+          H5_MODE: ${{ vars.H5_MODE }}
+          H5_EXISTING_GAMES: ${{ vars.H5_EXISTING_GAMES }}
+          H5_EXCLUDE_GAMES: ${{ vars.H5_EXCLUDE_GAMES }}
+          H5_APPROVED_SITE: ${{ vars.H5_APPROVED_SITE }}
+        run: node scripts/prepare-ads.mjs _site
       - name: Validate published catalog
         run: node scripts/check-publish.mjs _site
       - name: Upload Pages artifact

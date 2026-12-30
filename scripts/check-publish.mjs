@@ -2,12 +2,14 @@
 import assert from 'node:assert/strict';
 import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { integration } from './game-ad-hooks.mjs';
 import { addPlayTracking } from './play-tracking.mjs';
 
 const built = process.argv[2];
 const root = built || 'public';
 const projects = JSON.parse(await readFile(join(built || '.', 'data/projects.json'), 'utf8'));
 const seen = new Set();
+let ready = 0;
 const site = 'https://uimemocho.github.io';
 assert.ok(Array.isArray(projects) && projects.length, 'Empty catalog');
 for (const p of projects) {
@@ -26,7 +28,12 @@ for (const p of projects) {
   assert.ok(info.isFile() && info.size, 'Missing image: ' + slug);
   const html = await readFile(join(root, url, 'index.html'), 'utf8');
   assert.match(html, /<\/head>/i, slug + ': missing </head>');
-  if (!built) {
+  if (built) {
+    const markers = html.split('data-uimemocho-h5').length - 1;
+    assert.ok(markers <= (kind === 'game' ? 1 : 0), slug + ': unexpected ad runtime');
+    ready += markers;
+  } else {
+    if (integration(p, html)) ready++;
     assert.ok(!html.includes('data-uimemocho-play'), slug + ': tracking is added at deploy time');
   }
   const output = built ? html : addPlayTracking(html, slug, site, site, kind);
@@ -36,3 +43,4 @@ for (const p of projects) {
 }
 const games = projects.filter(p => p.kind === 'game').length;
 console.log('OK: ' + games + ' games, ' + (projects.length - games) + ' tools, ' + seen.size + ' thumbnails');
+console.log('H5 ' + (built ? 'enabled' : 'integrated') + ': ' + ready + ' games');
