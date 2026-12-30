@@ -145,7 +145,7 @@ test('pickup cycles through the catalog, pauses and distinguishes swipes from ta
   const app = await readFile(new URL('../app.js', import.meta.url), 'utf8');
   const nodes = {};
   const $ = key => nodes[key] ??= {
-    dataset: { intervalSeconds: '5' }, children: [{}, {}, {}],
+    dataset: { intervalSeconds: '3' }, children: [{}, {}, {}],
     querySelector: selector => selector === '.outgoing' ? null : $(selector),
     setAttribute() {}, setPointerCapture() {}, getAnimations: () => [],
     addEventListener(name, fn) { this[name] = fn; }
@@ -157,7 +157,7 @@ test('pickup cycles through the catalog, pauses and distinguishes swipes from ta
       '\n({ pickupOrder, setupPickup })', {
       $, showDetails(game) { selected = game; }, document: $('document'), dialog: {}, siteStats: {}, matchMedia: () => $('motion'),
       MutationObserver: Observer, IntersectionObserver: Observer,
-      setTimeout(fn, ms) { assert.equal(ms, 5000); timer = fn; },
+      setTimeout(fn, ms) { assert.equal(ms, 3000); timer = fn; },
       clearTimeout() { timer = null; }
     });
   const games = Array.from({ length: 100 }, (_, i) => ({ url: '/' + i, pickupImage: 'image' }));

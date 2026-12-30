@@ -348,7 +348,7 @@ function setupPickup(picks) {
   const art = $('.art');
   const img = art.querySelector('img');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  const delay = Math.max(2, Number(feature.dataset.intervalSeconds) || 5) * 1000;
+  const delay = Math.max(2, Number(feature.dataset.intervalSeconds) || 3) * 1000;
   let index = 0, timer, drag, suppressClick = false;
   let paused = motion.matches, visible = true, hovering = false, keyboard = false;
 
