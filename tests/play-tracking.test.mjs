@@ -139,3 +139,54 @@ test('details show verified views before play milestones and omit sparse or dupl
   show(undefined, 0, 'tool', 3826, { total: 130, week: 30, today: 15 });
   assert.deepEqual(box.text, ['累計利用', '130回', '直近7日の利用', '30回', '本日の利用', '15回', '累計ページ表示（12/29まで）', '3,826回']);
 });
+
+test('pickup cycles through the catalog, pauses and distinguishes swipes from taps', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const app = await readFile(new URL('../app.js', import.meta.url), 'utf8');
+  const nodes = {};
+  const $ = key => nodes[key] ??= {
+    dataset: { intervalSeconds: '5' }, children: [{}, {}, {}],
+    querySelector: selector => selector === '.outgoing' ? null : $(selector),
+    setAttribute() {}, setPointerCapture() {}, getAnimations: () => [],
+    addEventListener(name, fn) { this[name] = fn; }
+  };
+  class Observer { observe() {} }
+  let timer;
+  const { pickupOrder, setupPickup } = runInNewContext(
+    app.slice(app.indexOf('function pickupOrder('), app.indexOf('async function init(')) +
+      '\n({ pickupOrder, setupPickup })', {
+      $, document: $('document'), dialog: {}, siteStats: {}, matchMedia: () => $('motion'),
+      MutationObserver: Observer, IntersectionObserver: Observer,
+      setTimeout(fn, ms) { assert.equal(ms, 5000); timer = fn; },
+      clearTimeout() { timer = null; }
+    });
+  const games = Array.from({ length: 100 }, (_, i) => ({ url: '/' + i, pickupImage: 'image' }));
+  const order = pickupOrder(Object.freeze(games));
+  assert.deepEqual(new Set(order), new Set(games));
+  setupPickup(order);
+  const link = $('.feature-link');
+  for (const game of order) {
+    assert.equal(link.href, game.url);
+    timer();
+  }
+  assert.equal(link.href, order[0].url);
+  function swipe(dx) {
+    link.pointerdown({ isPrimary:true, button:0, pointerId:1, clientX:120, clientY:30 });
+    assert.equal(timer, null);
+    link.pointerup({ pointerId:1, clientX:120 + dx, clientY:30 });
+    let prevented = false;
+    link.click({ detail:1, preventDefault() { prevented = true; } });
+    return prevented;
+  }
+  assert.ok(swipe(80));
+  assert.equal(link.href, order.at(-1).url);
+  assert.ok(swipe(-80));
+  assert.equal(link.href, order[0].url);
+  assert.equal(swipe(2), false);
+  $('.autoplay').onclick();
+  $('.slides').children[2].onclick();
+  assert.equal(link.href, order[1].url);
+  assert.equal(timer, null);
+  $('.autoplay').onclick();
+  assert.equal(typeof timer, 'function');
+});

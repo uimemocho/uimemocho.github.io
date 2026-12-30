@@ -15,8 +15,6 @@ const dayJST = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 1
 let projects = [];
 let games = [];
 let suggestions = [];
-let shownPicks = '';
-let interacted = false;
 let filter = 'all';
 let counts;
 let toolUses;
@@ -319,8 +317,7 @@ async function refresh() {
   if (dialog.open) drawDetails();
 }
 
-// games is already newest-first. Keep a new release and a daily discovery
-// alongside the weekly and daily leaders, even with sparse analytics.
+// Refresh ranking suggestions independently of the carousel.
 function recommend(popular = [], day) {
   const bySlug = new Map(games.map(p => [p.slug, p]));
   const weekly = popular.map(slug => bySlug.get(slug)).filter(Boolean);
@@ -328,50 +325,116 @@ function recommend(popular = [], day) {
   const today = games.filter(p => score(p, 'today')).sort((a, b) => score(b, 'today') - score(a, 'today'));
   const offset = Math.floor(Date.parse(day) / 86400000) % Math.max(1, games.length);
   const discovery = [...games.slice(offset), ...games.slice(0, offset)];
-  const picks = [...new Set([
-    games[0], weekly[0] || viewedLeaders[0], today[0], weekly[1] || viewedLeaders[1], discovery[0], weekly[2],
-    ...weekly, ...today, ...games,
-  ].filter(Boolean))].slice(0, 5);
   suggestions = [...new Set([...weekly, ...today, ...discovery, ...games])];
-  const key = picks.map(p => p.slug).join(',');
-  if (interacted || key === shownPicks) return;
-  shownPicks = key;
-  setupPickup(picks);
+}
+
+function pickupOrder(items) {
+  const order = [...items];
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order;
 }
 
 function setupPickup(picks) {
-  if (!picks.length) {
-    $('.feature').hidden = true;
-    return;
-  }
+  if (!picks.length) return;
+  const feature = $('.feature');
   const link = $('.feature-link');
   const controls = $('.slides');
-  let index = 0;
-  function show(i) {
-    index = (i + picks.length) % picks.length;
+  const toggle = $('.autoplay');
+  const art = $('.art');
+  const img = art.querySelector('img');
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const delay = Math.max(2, Number(feature.dataset.intervalSeconds) || 5) * 1000;
+  let index = 0, timer, drag, suppressClick = false;
+  let paused = motion.matches, visible = true, hovering = false, keyboard = false;
+
+  function schedule() {
+    clearTimeout(timer);
+    if (paused || drag || hovering || keyboard || !visible || document.hidden || dialog.open || siteStats.open) return;
+    timer = setTimeout(() => show(1), delay);
+  }
+
+  function show(step) {
+    index = (index + step + picks.length) % picks.length;
     const game = picks[index];
+    const old = step && !motion.matches && img.naturalWidth && !img.hidden ? img.cloneNode() : null;
+    art.querySelector('.outgoing')?.remove();
+    img.getAnimations().forEach(a => a.cancel());
+    if (old) {
+      old.className = 'outgoing';
+      art.append(old);
+      const options = { duration:280, easing:'ease-out' };
+      old.animate([{transform:'translateX(0)'},{transform:'translateX(' + -100 * step + '%)'}],options).onfinish = () => old.remove();
+      img.animate([{transform:'translateX(' + 100 * step + '%)'},{transform:'translateX(0)'}],options);
+    }
     link.href = game.url;
-    const title = $('.feature h3');
-    title.textContent = game.title;
+    $('.feature h3').textContent = game.title;
     $('.feature p').textContent = game.description?.match(/^[^。！？]+[。！？]?/)?.[0] || '';
-    const img = $('.art img');
     img.hidden = false;
     if (game.pickupImage) {
       img.onerror = () => thumbnail(img, game);
       img.src = game.pickupImage;
-    } else {
-      thumbnail(img, game);
-    }
-    $('.slides span').replaceChildren(...picks.map((_, j) => {
-      const dot = document.createElement('i');
-      if (j === index) dot.className = 'active';
-      return dot;
-    }));
+    } else thumbnail(img, game);
+    $('.slides .position').textContent = (index + 1) + ' / ' + picks.length;
+    if (picks.length > 1) schedule();
   }
+
   controls.hidden = picks.length < 2;
-  controls.firstElementChild.onclick = () => { interacted = true; show(index - 1); };
-  controls.lastElementChild.onclick = () => { interacted = true; show(index + 1); };
   show(0);
+  if (picks.length < 2) return;
+  function setPaused(value) {
+    paused = value;
+    toggle.setAttribute('aria-label', paused ? '自動切り替えを再開' : '自動切り替えを停止');
+    toggle.querySelector('path').setAttribute('d', paused ? 'M5 2l12 8-12 8z' : 'M5 3h3.5v14H5zm7 0h3.5v14H12z');
+    $('.feature-copy').setAttribute('aria-live', paused ? 'polite' : 'off');
+    schedule();
+  }
+  controls.children[0].onclick = () => show(-1);
+  controls.children[2].onclick = () => show(1);
+  toggle.onclick = () => setPaused(!paused);
+  motion.addEventListener('change', () => setPaused(motion.matches));
+  setPaused(paused);
+  link.addEventListener('pointerdown', e => {
+    if (!e.isPrimary || e.button !== 0) return;
+    suppressClick = false;
+    drag = { id:e.pointerId, x:e.clientX, y:e.clientY };
+    link.setPointerCapture(e.pointerId);
+    schedule();
+  });
+  link.addEventListener('pointerup', e => {
+    if (drag?.id !== e.pointerId) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    drag = null;
+    suppressClick = Math.hypot(dx,dy) > 12;
+    if (Math.abs(dx) >= 36 && Math.abs(dx) > Math.abs(dy) * 1.25) show(dx < 0 ? 1 : -1);
+    else schedule();
+  });
+  link.addEventListener('lostpointercapture', e => {
+    if (drag?.id === e.pointerId) { drag = null; schedule(); }
+  });
+  link.addEventListener('click', e => {
+    if (suppressClick && e.detail) e.preventDefault();
+    suppressClick = false;
+  });
+  link.addEventListener('pointerenter', e => { hovering = e.pointerType === 'mouse'; schedule(); });
+  link.addEventListener('pointerleave', () => { hovering = false; schedule(); });
+  link.addEventListener('focus', () => { keyboard = link.matches(':focus-visible'); schedule(); });
+  link.addEventListener('blur', () => { keyboard = false; schedule(); });
+  feature.addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault();
+      show(e.key === 'ArrowLeft' ? -1 : 1);
+    }
+  });
+  document.addEventListener('visibilitychange', schedule);
+  const observer = new MutationObserver(schedule);
+  for (const modal of [dialog,siteStats]) observer.observe(modal,{attributes:true,attributeFilter:['open']});
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    schedule();
+  }).observe(feature);
 }
 
 async function init() {
@@ -390,8 +453,7 @@ async function init() {
   $('.feature').hidden = !games.length;
   // A slow counter must never hold up launching a game.
   recommend([], dayJST());
-  $('.feature').addEventListener('pointerdown', () => { if (shownPicks) interacted = true; });
-  $('.feature').addEventListener('focusin', () => { if (shownPicks) interacted = true; });
+  setupPickup(pickupOrder(games));
   const saved = history.state;
   if (saved && filters.some(b => b.dataset.filter === saved.filter)) {
     search.value = saved.query;
