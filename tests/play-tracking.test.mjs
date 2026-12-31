@@ -96,8 +96,8 @@ test('details show verified views before play milestones and omit sparse or dupl
   };
   // Hold catalog loading while exercising the same popup with successive API snapshots.
   const show = runInNewContext(app + `
-    (row, views, kind = 'game', totalViews, use) => {
-      detailProject = { kind, slug: 'demo' };
+    (row, views, kind = 'game', totalViews, use, publishedAt) => {
+      detailProject = { kind, slug: 'demo', publishedAt };
       counts = new Map([['demo', row]]);
       lifetime = { end: '2026-12-29', views: { demo: totalViews } };
       toolUses = new Map([['demo', use]]);
@@ -109,6 +109,8 @@ test('details show verified views before play milestones and omit sparse or dupl
     document, window: { addEventListener() {} }, location: { hostname: '127.0.0.1' },
     AbortSignal, fetch: () => new Promise(() => {}),
   });
+  show({ total:345, week:345, today:61 }, 0, 'game', 1105612, null, '2026-11-26T13:10:00Z');
+  assert.deepEqual(box.text, ['累計プレイ（2026/12/30〜）', '345回', '本日のプレイ', '61回', '累計ページ表示（12/29まで）', '1,105,612回']);
   show(undefined, 212006);
   assert.deepEqual(box.text, ['ページ表示（12/23–12/29）', '212,006回']);
   assert.equal(note.hidden, true);
@@ -214,4 +216,16 @@ test('pickup cycles through the catalog, pauses and distinguishes swipes from ta
   assert.equal(timer, null);
   $('.autoplay').onclick();
   assert.equal(typeof timer, 'function');
+});
+
+test('artwork overrides replace stale social tags without changing game content', async () => {
+  const { withArtwork } = await import('../scripts/pickup.mjs');
+  const p = {slug:'demo', title:'A & B', shareImage:'/project-thumbnails/opengraph/demo.jpg'};
+  const original = '<head><meta property="og:image" content="old"><meta name="twitter:image" content="old"></head><body>Game</body>';
+  assert.equal(withArtwork(original, {}), original);
+  const html = withArtwork(original, p);
+  assert.ok(!html.includes('old'));
+  assert.ok(html.includes('A &amp; B'));
+  assert.equal(html.match(/opengraph\/demo.jpg/g).length, 2);
+  assert.ok(html.endsWith('</head><body>Game</body>'));
 });

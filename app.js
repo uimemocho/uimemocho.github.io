@@ -84,7 +84,8 @@ function drawDetails() {
   const add = (name, count) => items.push([name, format(count) + '回']);
   if (activity?.total >= minimum.total) {
     const { total, week, today } = activity;
-    add('累計' + label, total);
+    const since = detailProject.publishedAt?.slice(0, 10) <= '2026-12-30' ? '（2026/12/30〜）' : '';
+    add('累計' + label + since, total);
     if (week >= minimum.week && week !== total) add('直近7日の' + label, week);
     if (today >= minimum.today && today !== week && today !== total) add('本日の' + label, today);
   }

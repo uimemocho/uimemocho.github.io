@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import worker from '../likes-worker/worker.mjs';
 import projects from '../data/projects.json' with { type: 'json' };
 import { localDB } from './local-db.mjs';
-import { pickupCatalog } from './pickup.mjs';
+import { pickupCatalog, withArtwork } from './pickup.mjs';
 import { patchReplay, replayFiles } from './replay.mjs';
 import { attachGameAds } from './game-ads.mjs';
 import { addPlayTracking } from './play-tracking.mjs';
@@ -80,7 +80,7 @@ createServer(async (req, res) => {
     if (project?.kind === 'game' && process.argv.includes('--ads')) {
       data = attachGameAds(data.toString(), project, 'local');
     }
-    if (project) data = addPlayTracking(data.toString(), project.slug, site, site, project.kind);
+    if (project) data = addPlayTracking(withArtwork(data.toString(), project), project.slug, site, site, project.kind);
     if (path === '/index.html' && process.argv.includes('--sample')) {
       data = data.toString().replace('<body id="top">', '<body id="top" data-sample>');
     }
