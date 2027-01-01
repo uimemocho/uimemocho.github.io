@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { webpSize } from './webp-size.mjs';
 import { integration } from './game-ad-hooks.mjs';
 import { addPlayTracking } from './play-tracking.mjs';
 
@@ -26,6 +27,10 @@ for (const p of projects) {
   assert.match(image.pathname, /^\/project-thumbnails\//);
   const info = await stat(join(root, image.pathname));
   assert.ok(info.isFile() && info.size, 'Missing image: ' + slug);
+  // The list frame is 40:21. Any other ratio leaves gaps beside the artwork.
+  const size = webpSize(await readFile(join(root, image.pathname)));
+  assert.ok(size, slug + ': 一覧画像は WebP にしてください (thumbnail must be WebP): ' + image.pathname);
+  assert.equal(size.join('x'), '640x336', slug + ': 一覧画像は 640x336 にしてください (thumbnail must be 640x336): ' + image.pathname);
   const html = await readFile(join(root, url, 'index.html'), 'utf8');
   assert.match(html, /<\/head>/i, slug + ': missing </head>');
   if (built) {

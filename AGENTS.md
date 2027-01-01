@@ -54,6 +54,9 @@ production folders) may be older: the 2026-12-29 cleanup was committed directly 
 - Put static apps in `public/apps/<slug>/`; the live URL is `/apps/<slug>/`.
 - Register apps in `data/projects.json`, following the current entry schema and
   preserving existing entries. Use a unique stable slug.
+- Catalog thumbnails must be exactly 640x336 WebP (downscale the 1200x630 OGP
+  image). Other sizes leave side gaps in the list and fail `npm run check:publish`.
+  Do not bake side bars or margins into the artwork.
 - Store catalog thumbnails in `public/project-thumbnails/catalog/`, following
   current entry conventions for the referenced URL.
 - `.github/workflows/pages.yml` assembles the root site and `public/` into `_site`

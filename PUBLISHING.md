@@ -15,7 +15,7 @@ git rev-list --left-right --count HEAD...origin/main
 
 ## 2. 作品を登録
 
-- 本体は `public/apps/<slug>/index.html`、素材は同じフォルダ内、画像は `public/project-thumbnails/catalog/<slug>.webp` に置きます。公開前にファイルサイズ、権利、不要な開発ファイル・秘密情報の混入がないことを確認します。
+- 本体は `public/apps/<slug>/index.html`、素材は同じフォルダ内、一覧画像は `public/project-thumbnails/catalog/<slug>.webp` に **640×336 の WebP** で置きます（640×400 など他のサイズは一覧の左右に余白が出るため、`npm run check:publish` で止まります）。共有用の OGP 画像は 1200×630 で作り、一覧画像はそれを縮小して作ります。画像の中に左右の帯や余白を焼き込まないでください。公開前にファイルサイズ、権利、不要な開発ファイル・秘密情報の混入がないことを確認します。
 - `data/projects.json` で既存の記載例に合わせて slug、title、kind（game または tool）、description、url（/apps/<slug>/）、thumbnail、sourceFolder、sourceEntry、publishedAt、updatedAt を設定します。更新では slug と publishedAt を維持します。
 - HTML に閉じる head タグを残します。GA4、プレイ・利用計測、ピックアップ画像の選定は公開時に自動処理されます。ソースへの計測タグの追加や専用バナーの制作、旧いいね設定の変更、通常の作品追加での Worker 再デプロイは不要です。
 - 既存作品の差し替えは [テスト公開のルール](AGENTS.md#test-publication-before-updating-production-standing-user-request) に従います。未掲載の確認用フォルダを使い、本番反映の依頼を待ちます。ローカル確認だけの依頼では push しません。
